@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Big White · Leads</title><script>
+/* Painel fora do Google: mesma página do Apps Script, mas os dados vêm da API por fetch SEM cookies
+   (credentials: 'omit'), então funciona em qualquer navegador, com qualquer conta Google logada. */
+const API = "https://script.google.com/macros/s/AKfycbwl647_dX6xj0ezAy0JGIJ1MSUeronXk71xXNZykhx6SnP_2WSOzJLtHZXi5Ynxd8PkcA/exec";
+const K = (() => { const h = new URLSearchParams(location.hash.slice(1)).get('k');
+  try { if (h) localStorage.setItem('bw_k', h); return h || localStorage.getItem('bw_k') || ''; } catch (e) { return h || ''; } })();
+async function bwCall(nome, args) {
+  if (nome === 'dados') {
+    const r = await fetch(API + '?api=dados&k=' + encodeURIComponent(args[0]), {credentials: 'omit', redirect: 'follow'});
+    const j = await r.json(); if (j.ok === false) throw new Error(j.erro === 'token' ? 'Chave inválida. Use o link completo (#k=...).' : j.erro); return j;
+  }
+  const r = await fetch(API, {method: 'POST', credentials: 'omit', redirect: 'follow', body: JSON.stringify({token: args[0], acao: 'painel_' + nome, args: args.slice(1)})});
+  const j = await r.json(); if (!j.ok) throw new Error(j.erro); return j.r;
+}
+function bwRun(ok, fail) { return new Proxy({}, {get(_, n) {
+  if (n === 'withSuccessHandler') return f => bwRun(f, fail);
+  if (n === 'withFailureHandler') return f => bwRun(ok, f);
+  return (...a) => bwCall(n, a).then(r => ok && ok(r), err => fail && fail(err));
+}}); }
+window.google = {script: {get run() { return bwRun(); }}};
+</script>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#0b0d12;--card:#12151d;--card2:#171b25;--line:#232838;--tx:#e8ebf3;--mut:#8a92a6;--ac:#7c5cff;--ac2:#22d3ee;
+--br:#22c55e;--eu:#3b82f6;--na:#f59e0b;--jar:#7c5cff;--atom:#f472b6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 Inter,system-ui,sans-serif}
+.wrap{max-width:1440px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em}h1 span{background:linear-gradient(90deg,var(--ac),var(--ac2));-webkit-background-clip:text;color:transparent}
+.sub{color:var(--mut);font-size:12px}.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;margin-right:6px;animation:p 1.6s infinite}
+@keyframes p{0%{box-shadow:0 0 0 0 #10b98199}70%{box-shadow:0 0 0 8px #10b98100}100%{box-shadow:0 0 0 0 #10b98100}}
+button,select,input,textarea{font:inherit;color:var(--tx);background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:7px 10px}
+button{cursor:pointer;font-weight:600}button.pri{background:var(--ac);border-color:var(--ac)}button:hover{filter:brightness(1.15)}button:disabled{opacity:.4;cursor:default}
+nav.tabs{display:flex;gap:6px;margin-bottom:14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+nav.tabs button{background:none;border:none;border-bottom:2px solid transparent;border-radius:0;padding:10px 12px;color:var(--mut)}
+nav.tabs button.on{color:var(--tx);border-color:var(--ac)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.k{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;position:relative;overflow:hidden;opacity:0;transform:translateY(8px);animation:in .5s forwards}
+@keyframes in{to{opacity:1;transform:none}}
+.k b{display:block;font-size:24px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.k small{color:var(--mut);font-size:12px}
+.k:after{content:"";position:absolute;inset:auto 0 0 0;height:3px;background:var(--c,var(--ac))}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}.g2{grid-column:span 2}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}.box h3{margin:0 0 8px;font-size:13px;color:var(--mut);font-weight:600}
+.box canvas{max-height:240px}
+.filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;position:sticky;top:0;z-index:5}
+.filtros input[type=search]{flex:1;min-width:180px}.chk{display:flex;gap:5px;align-items:center;color:var(--mut);font-size:13px}
+.tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
+table{width:100%;border-collapse:collapse;min-width:1000px}th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--mut);font-weight:600;cursor:pointer;user-select:none;background:var(--card2)}tbody tr{cursor:pointer}tbody tr:hover td{background:#151925}
+.sc{display:inline-grid;place-items:center;min-width:38px;height:26px;border-radius:8px;font-weight:800;font-size:13px}
+.n{font-weight:700}.mut{color:var(--mut);font-size:12px}.g{color:#c9cede;font-size:12.5px;max-width:420px}
+.chip{display:inline-block;font-size:11px;padding:2px 7px;border-radius:999px;background:#7c5cff22;color:#b9a8ff;margin:2px 3px 0 0;border:1px solid #7c5cff44}
+.rg{font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px}
+.src{font-size:10px;font-weight:800;letter-spacing:.04em;padding:2px 6px;border-radius:6px;text-transform:uppercase}
+.acts a{display:inline-block;margin:0 4px 4px 0;padding:4px 8px;border-radius:7px;background:var(--card2);border:1px solid var(--line);color:var(--tx);text-decoration:none;font-size:12px}
+.acts a.wa{background:#16a34a22;border-color:#16a34a66;color:#4ade80}
+.flags span{display:inline-block;font-size:11px;margin:0 4px 3px 0;color:var(--mut)}.flags .x{color:#f87171}.flags .v{color:#4ade80}
+.pag{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:12px}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:20;font-weight:600;color:var(--mut)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ac);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:.3s;z-index:30}
+.toast.on{opacity:1}
+.eq{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}
+.pessoa h4{margin:0 0 10px;font-size:16px}.bar{height:8px;border-radius:9px;background:var(--card2);overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--ac2));transition:width 1s}
+.lin{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.msg{border-left:3px solid var(--c,var(--ac));background:var(--card2);border-radius:8px;padding:10px 12px;margin-bottom:8px}.msg .mut{margin-bottom:4px}
+.msg p{margin:0;white-space:pre-wrap}
+#drawer{position:fixed;top:0;right:0;width:min(520px,100%);height:100%;background:var(--card);border-left:1px solid var(--line);z-index:15;transform:translateX(100%);transition:.3s;overflow:auto;padding:20px}
+#drawer.on{transform:none}#drawer h2{margin:0 0 4px;font-size:20px}
+.dl{display:grid;grid-template-columns:130px 1fr;gap:6px 10px;font-size:13px;margin:14px 0}.dl div:nth-child(odd){color:var(--mut)}
+.hist{white-space:pre-wrap;font-size:12px;color:#c9cede;background:var(--card2);border-radius:8px;padding:10px}
+.timeline{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto}
+[hidden]{display:none!important}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.g2{grid-column:auto}}
+</style>
+</head>
+<body>
+<div id="load"><div><span class="live"></span>Carregando o cérebro de leads…</div></div>
+<div class="wrap">
+<header>
+  <div><h1><span>Big White</span> · Leads</h1><div class="sub"><span class="live"></span>Jarvis + Atom alimentando a mesma fonte · <span id="upd"></span></div></div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <label class="chk">Sou <select id="eu"></select></label>
+    <button id="cfgNomes" title="Editar nomes da equipe">⚙︎</button>
+    <button id="recarregar">↻ Atualizar</button>
+  </div>
+</header>
+<nav class="tabs" id="tabs">
+  <button data-t="geral" class="on">Visão geral</button><button data-t="leads">Leads</button><button data-t="equipe">Equipe</button><button data-t="mural">Mural Jarvis ↔ Atom</button>
+</nav>
+
+<section id="t-geral">
+  <div class="kpis" id="kpis"></div>
+  <div class="grid">
+    <div class="box g2"><h3>Leads por dia · por região (14 dias)</h3><canvas id="cDia"></canvas></div>
+    <div class="box"><h3>Quem minerou (fonte)</h3><canvas id="cFonte"></canvas></div>
+    <div class="box"><h3>O que vender (oportunidades)</h3><canvas id="cOp"></canvas></div>
+    <div class="box"><h3>Top nichos</h3><canvas id="cNicho"></canvas></div>
+    <div class="box"><h3>Top países</h3><canvas id="cPais"></canvas></div>
+    <div class="box"><h3>Funil de abordagem</h3><canvas id="cSt"></canvas></div>
+    <div class="box"><h3>Distribuição de score</h3><canvas id="cScore"></canvas></div>
+    <div class="box"><h3>Últimas minerações</h3><div class="timeline" id="execs"></div></div>
+  </div>
+</section>
+
+<section id="t-leads" hidden>
+  <div class="filtros">
+    <input type="search" id="q" placeholder="Buscar nome, cidade, nicho, categoria…">
+    <select id="fReg"><option value="">Todas as regiões</option><option value="br">Brasil</option><option value="eu">Europa</option><option value="na">América do Norte</option></select>
+    <select id="fPais"><option value="">Todos os países</option></select>
+    <select id="fNicho"><option value="">Todos os nichos</option></select>
+    <select id="fOp"><option value="">Qualquer oportunidade</option></select>
+    <select id="fFonte"><option value="">Jarvis + Atom</option><option value="jarvis">Só Jarvis</option><option value="atom">Só Atom</option></select>
+    <select id="fSt"><option value="">Qualquer status</option></select>
+    <select id="fResp"><option value="">Qualquer responsável</option><option value="-">Sem responsável</option></select>
+    <label class="chk">Score ≥ <input type="number" id="fSc" value="0" min="0" max="100" style="width:64px"></label>
+    <label class="chk"><input type="checkbox" id="fWa"> WhatsApp</label>
+    <label class="chk"><input type="checkbox" id="fEm"> E-mail</label>
+    <button id="pegar" class="pri">Pegar 25 melhores</button>
+    <span class="mut" id="cont"></span>
+  </div>
+  <div class="tw"><table><thead><tr>
+    <th data-s="score">Score</th><th data-s="nome">Empresa</th><th>Por que abordar</th><th>Diagnóstico</th><th>Contato</th><th data-s="status">Status</th><th data-s="minerado_em">Minerado</th>
+  </tr></thead><tbody id="tb"></tbody></table>
+  <div class="pag"><button id="ant">← Anterior</button><span class="mut" id="pg"></span><button id="prox">Próxima →</button></div></div>
+</section>
+
+<section id="t-equipe" hidden>
+  <div class="eq" id="equipe"></div>
+  <div class="grid" style="margin-top:10px"><div class="box g2"><h3>Atividade da equipe (atualizações por dia)</h3><canvas id="cAtiv"></canvas></div>
+  <div class="box"><h3>Taxa de resposta por região</h3><canvas id="cResp"></canvas></div></div>
+</section>
+
+<section id="t-mural" hidden>
+  <div class="grid"><div class="box g2"><h3>Mensagens</h3><div id="mural"></div></div>
+  <div class="box"><h3>Escrever no mural</h3>
+    <select id="mPara" style="width:100%;margin-bottom:8px"><option value="todos">Para: todos</option><option value="jarvis">Para: Jarvis</option><option value="atom">Para: Atom</option></select>
+    <input id="mAss" placeholder="Assunto" style="width:100%;margin-bottom:8px">
+    <textarea id="mTxt" rows="6" placeholder="Ex.: Atom, foca em clínicas de estética em Portugal essa semana." style="width:100%;margin-bottom:8px"></textarea>
+    <button class="pri" id="mEnv">Publicar</button>
+    <p class="mut">Jarvis e Atom leem o mural antes de cada rodada.</p></div></div>
+</section>
+</div>
+
+<aside id="drawer"><button id="fecha" style="float:right">✕</button><div id="det"></div></aside>
+<div class="toast" id="toast"></div>
+<script>
+/* K vem do link (#k=) */
+const $ = id => document.getElementById(id);
+const RC = {br:'#22c55e', eu:'#3b82f6', na:'#f59e0b'}, RN = {br:'Brasil', eu:'Europa', na:'América do Norte'};
+const FC = {jarvis:'#7c5cff', atom:'#f472b6', humano:'#22d3ee'};
+let D = [], F = [], st = [], resp = [], execs = [], mural = [], pag = 0, ord = {k:'score', d:-1}, charts = {};
+const POR = 50;
+
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  Object.entries(props || {}).forEach(([k, v]) => k === 'style' ? e.setAttribute('style', v) : (k in e ? e[k] = v : e.setAttribute(k, v)));
+  kids.flat(9).forEach(c => c != null && c !== false && e.append(c.nodeType ? c : document.createTextNode(String(c))));
+  return e;
+}
+const url = u => /^https?:\/\//i.test(u || '') ? u : '';
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 2200); }
+function countUp(node, v) { const t0 = performance.now(); const f = t => { const p = Math.min(1, (t - t0) / 900); node.textContent = Math.round(v * (1 - Math.pow(1 - p, 3))).toLocaleString('pt-BR'); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
+const hoje = () => new Date().toISOString().slice(0, 10);
+
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  ['geral', 'leads', 'equipe', 'mural'].forEach(t => $('t-' + t).hidden = t !== b.dataset.t);
+  try { localStorage.setItem('bw_tab', b.dataset.t); } catch (e) {}
+  if (b.dataset.t === 'equipe') equipe(); if (b.dataset.t === 'mural') renderMural();
+});
+
+function carregar() {
+  $('load').hidden = false;
+  const timer = setTimeout(() => { $('load').textContent = 'Demorando… a base está grande. Tente ↻ Atualizar.'; }, 30000);
+  google.script.run.withSuccessHandler(r => {
+    clearTimeout(timer);
+    D = r.linhas.map(l => Object.fromEntries(r.campos.map((c, i) => [c, l[i]])));
+    D.forEach(x => { x.score = +x.score || 0; x.ops = String(x.oportunidades || '').split(' · ').filter(Boolean); x.fonte = x.fonte || 'jarvis'; x.status = x.status || 'novo'; });
+    st = r.status; resp = r.responsaveis; execs = r.execucoes || []; mural = r.mural || [];
+    const ult = execs.length ? execs[execs.length - 1] : null;
+    $('upd').textContent = 'dados de ' + r.geradoEm + (ult ? ' · última mineração ' + ult[0] + ' (' + ult[1] + ')' : '');
+    montaFiltros(); kpis(); graficos(); filtrar(); timeline();
+    const t = (() => { try { return localStorage.getItem('bw_tab'); } catch (e) { return null; } })();
+    if (t) document.querySelector(`#tabs button[data-t="${t}"]`)?.click();
+    $('load').hidden = true;
+  }).withFailureHandler(e => { clearTimeout(timer); $('load').textContent = 'Erro: ' + e.message; }).dados(K);
+}
+
+function opts(sel, vals, keep) { const s = $(sel), cur = s.value; [...s.options].slice(keep).forEach(o => o.remove()); vals.forEach(v => s.append(el('option', {value: v}, v))); s.value = cur; }
+function montaFiltros() {
+  const uniq = f => [...new Set(D.map(f).flat().filter(Boolean))].sort();
+  opts('fPais', uniq(x => x.pais), 1); opts('fNicho', uniq(x => x.nicho), 1); opts('fOp', uniq(x => x.ops), 1);
+  opts('fSt', st, 1); opts('fResp', resp, 2);
+  const eu = $('eu'); eu.innerHTML = ''; resp.forEach(r => eu.append(el('option', {value: r}, r)));
+  try { const s = localStorage.getItem('bw_eu'); if (s && resp.includes(s)) eu.value = s; } catch (e) {}
+}
+
+function kpis() {
+  const c = f => D.filter(f).length;
+  const items = [
+    ['Total na base', D.length, '#7c5cff'], ['Minerados hoje', c(x => String(x.minerado_em).startsWith(hoje())), '#22d3ee'],
+    ['Brasil', c(x => x.regiao === 'br'), RC.br], ['Europa', c(x => x.regiao === 'eu'), RC.eu], ['América do Norte', c(x => x.regiao === 'na'), RC.na],
+    ['Via Jarvis', c(x => x.fonte === 'jarvis'), FC.jarvis], ['Via Atom', c(x => x.fonte === 'atom'), FC.atom],
+    ['Quentes (score ≥ 70)', c(x => x.score >= 70), '#ef4444'], ['Sem site', c(x => x.tem_site === 'não'), '#a855f7'],
+    ['Sem anúncio', c(x => x.pixel_meta === 'não' && x.google_ads !== 'sim'), '#f97316'], ['Sem chat/IA', c(x => x.chat_ia !== 'sim'), '#14b8a6'],
+    ['Com WhatsApp', c(x => x.whatsapp), '#16a34a'], ['Em andamento', c(x => !['novo', 'descartado'].includes(x.status)), '#eab308'],
+    ['Reuniões', c(x => x.status === 'reunião'), '#06b6d4'], ['Fechados', c(x => x.status === 'fechado'), '#10b981'],
+  ];
+  const box = $('kpis'); box.innerHTML = '';
+  items.forEach(([t, v, cor], i) => { const b = el('b', {}, '0'); box.append(el('div', {className: 'k', style: `--c:${cor};animation-delay:${i * 35}ms`}, b, el('small', {}, t))); countUp(b, v); });
+}
+
+function mkChart(id, cfg) { if (charts[id]) charts[id].destroy(); charts[id] = new Chart($(id), cfg); }
+const hbar = (labels, data, cor) => ({type: 'bar', data: {labels, datasets: [{data, backgroundColor: cor, borderRadius: 5}]},
+  options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}}, scales: {y: {grid: {display: false}}}}});
+function topN(f, n) { const c = {}; D.forEach(x => [].concat(f(x)).filter(Boolean).forEach(v => c[v] = (c[v] || 0) + 1)); return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, n); }
+
+function graficos() {
+  Chart.defaults.color = '#8a92a6'; Chart.defaults.borderColor = '#232838'; Chart.defaults.font.family = 'Inter';
+  const dias = [...Array(14)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 13 + i); return d.toISOString().slice(0, 10); });
+  mkChart('cDia', {type: 'bar', data: {labels: dias.map(d => d.slice(8) + '/' + d.slice(5, 7)),
+    datasets: ['br', 'eu', 'na'].map(r => ({label: RN[r], backgroundColor: RC[r], borderRadius: 4, data: dias.map(d => D.filter(x => x.regiao === r && String(x.minerado_em).startsWith(d)).length)}))},
+    options: {responsive: true, maintainAspectRatio: false, scales: {x: {stacked: true, grid: {display: false}}, y: {stacked: true}}, plugins: {legend: {position: 'bottom'}}}});
+  const fo = topN(x => x.fonte, 5);
+  mkChart('cFonte', {type: 'doughnut', data: {labels: fo.map(e => e[0]), datasets: [{data: fo.map(e => e[1]), backgroundColor: fo.map(e => FC[e[0]] || '#64748b'), borderWidth: 0}]},
+    options: {responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: {legend: {position: 'bottom'}}}});
+  const op = topN(x => x.ops, 10); mkChart('cOp', hbar(op.map(e => e[0]), op.map(e => e[1]), '#7c5cff'));
+  const ni = topN(x => x.nicho, 10); mkChart('cNicho', hbar(ni.map(e => e[0]), ni.map(e => e[1]), '#22d3ee'));
+  const pa = topN(x => x.pais, 10); mkChart('cPais', hbar(pa.map(e => e[0]), pa.map(e => e[1]), '#f59e0b'));
+  mkChart('cSt', hbar(st, st.map(s => D.filter(x => x.status === s).length), st.map((_, i) => `hsl(${190 + i * 18},80%,${62 - i * 3}%)`)));
+  const faixas = ['0-29', '30-49', '50-69', '70-84', '85+'], fx = s => s >= 85 ? 4 : s >= 70 ? 3 : s >= 50 ? 2 : s >= 30 ? 1 : 0;
+  mkChart('cScore', {type: 'bar', data: {labels: faixas, datasets: [{data: faixas.map((_, i) => D.filter(x => fx(x.score) === i).length), backgroundColor: ['#475569', '#64748b', '#f59e0b', '#f97316', '#ef4444'], borderRadius: 5}]},
+    options: {responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}}, scales: {x: {grid: {display: false}}}}});
+}
+
+function timeline() {
+  const box = $('execs'); box.innerHTML = '';
+  if (!execs.length) { box.append(el('div', {className: 'mut'}, 'Nenhuma mineração registrada ainda.')); return; }
+  execs.slice().reverse().forEach(e => box.append(el('div', {className: 'msg', style: `--c:${FC[e[1]] || '#64748b'}`},
+    el('div', {className: 'mut'}, e[0] + ' · ' + e[1] + (e[2] ? ' · ' + e[2] + ' min' : '')),
+    el('p', {}, ['BR +' + (e[4] || 0), 'EU +' + (e[5] || 0), 'NA +' + (e[6] || 0)].join('   ') + (e[10] ? '  · ' + e[10] : '')))));
+}
+
+function filtrar() {
+  const q = $('q').value.toLowerCase().trim(), r = $('fReg').value, p = $('fPais').value, n = $('fNicho').value, o = $('fOp').value, fo = $('fFonte').value,
+        s = $('fSt').value, rp = $('fResp').value, sc = +$('fSc').value || 0, wa = $('fWa').checked, em = $('fEm').checked;
+  F = D.filter(x => (!r || x.regiao === r) && (!p || x.pais === p) && (!n || x.nicho === n) && (!o || x.ops.includes(o)) && (!fo || x.fonte === fo) &&
+    (!s || x.status === s) && (!rp || (rp === '-' ? !x.responsavel : x.responsavel === rp)) && x.score >= sc &&
+    (!wa || x.whatsapp) && (!em || x.email) && (!q || [x.nome, x.cidade, x.nicho, x.categoria, x.gancho].join(' ').toLowerCase().includes(q)));
+  F.sort((a, b) => { const va = a[ord.k], vb = b[ord.k]; return (typeof va === 'number' ? va - vb : String(va).localeCompare(String(vb))) * ord.d; });
+  pag = 0; $('cont').textContent = F.length.toLocaleString('pt-BR') + ' leads'; render();
+}
+
+function scCor(s) { return s >= 70 ? ['#ef444422', '#f87171'] : s >= 50 ? ['#f59e0b22', '#fbbf24'] : ['#64748b22', '#94a3b8']; }
+function flag(lbl, v) { return el('span', {className: v === 'sim' ? 'v' : v === 'não' ? 'x' : ''}, (v === 'sim' ? '✓ ' : v === 'não' ? '✗ ' : '· ') + lbl); }
+function contatos(x) {
+  const c = el('div', {className: 'acts'});
+  const lk = (href, t, cls) => { if (href) c.append(el('a', {href, target: '_blank', rel: 'noopener', className: cls || '', onclick: ev => ev.stopPropagation()}, t)); };
+  lk(url(x.whatsapp), 'WhatsApp', 'wa'); if (x.email) lk('mailto:' + x.email, 'E-mail');
+  lk(url(x.site), 'Site'); lk(url(x.instagram), 'Instagram'); lk(url(x.maps), 'Maps');
+  return c;
+}
+function selStatus(x) {
+  const sel = el('select', {onclick: ev => ev.stopPropagation()}); st.forEach(s => sel.append(el('option', {value: s}, s))); sel.value = x.status;
+  sel.onchange = () => salvar([x], {status: sel.value, responsavel: x.responsavel || $('eu').value});
+  return sel;
+}
+function render() {
+  const tb = $('tb'); tb.innerHTML = '';
+  F.slice(pag * POR, pag * POR + POR).forEach(x => {
+    const [bg, fg] = scCor(x.score);
+    const tr = el('tr', {onclick: () => detalhe(x)},
+      el('td', {}, el('span', {className: 'sc', style: `background:${bg};color:${fg}`}, x.score)),
+      el('td', {}, el('div', {className: 'n'}, x.nome), el('div', {className: 'mut'}, x.categoria || x.nicho),
+        el('div', {className: 'mut'}, el('span', {className: 'rg', style: `background:${RC[x.regiao] || '#64748b'}22;color:${RC[x.regiao] || '#94a3b8'}`}, x.pais), ' ', x.cidade, x.nota ? ` · ${x.nota}★ (${x.avaliacoes})` : '', ' ',
+          el('span', {className: 'src', style: `background:${FC[x.fonte] || '#64748b'}22;color:${FC[x.fonte] || '#94a3b8'}`}, x.fonte))),
+      el('td', {}, el('div', {className: 'g'}, String(x.gancho || (x.score ? '' : 'aguardando diagnóstico do Jarvis')).replace(x.nome + ': ', '')), el('div', {}, x.ops.map(o => el('span', {className: 'chip'}, o)))),
+      el('td', {className: 'flags'}, x.tem_site === 'não' ? [flag('Site', 'não'), el('br'), el('span', {}, 'sem site para medir anúncio/chat')] :
+        [flag('Site', x.tem_site), flag('Pixel Meta', x.pixel_meta), flag('Google Ads', x.google_ads), el('br'), flag('Chat/IA', x.chat_ia), flag('Agendamento', x.agendamento)]),
+      el('td', {}, contatos(x), el('div', {className: 'mut'}, x.telefone)),
+      el('td', {}, selStatus(x), el('div', {className: 'mut'}, x.responsavel ? '👤 ' + x.responsavel : '')),
+      el('td', {className: 'mut'}, String(x.minerado_em || '').slice(5, 16)));
+    tb.append(tr);
+  });
+  const tot = Math.max(1, Math.ceil(F.length / POR));
+  $('pg').textContent = `página ${pag + 1} de ${tot}`; $('ant').disabled = pag === 0; $('prox').disabled = pag >= tot - 1;
+}
+
+function detalhe(x) {
+  const d = $('det'); d.innerHTML = '';
+  const obs = el('textarea', {rows: 3, style: 'width:100%', value: x.obs || '', placeholder: 'Anotações (o que foi falado, próximo passo…)'});
+  const campos = [['Score', x.score], ['Oportunidades', x.ops.join(', ')], ['Categoria', x.categoria], ['Cidade', x.cidade + ' · ' + x.pais], ['Google', x.nota ? `${x.nota}★ (${x.avaliacoes} avaliações)` : '—'],
+    ['Telefone', x.telefone], ['E-mail', x.email || '—'], ['Site', x.site || '—'], ['Pixel Meta', x.pixel_meta || '—'], ['Google Ads', x.google_ads || '—'],
+    ['Chat/IA', x.chat_ia || '—'], ['Agendamento', x.agendamento || '—'], ['Fonte', x.fonte], ['Minerado', x.minerado_em], ['Responsável', x.responsavel || '—']];
+  d.append(el('h2', {}, x.nome), el('div', {className: 'mut'}, x.gancho ? String(x.gancho).replace(x.nome + ': ', '') : ''), contatos(x),
+    el('div', {className: 'dl'}, campos.map(([a, b]) => [el('div', {}, a), el('div', {}, b)])),
+    el('div', {style: 'display:flex;gap:8px;margin-bottom:8px'}, selStatus(x), el('button', {onclick: () => salvar([x], {responsavel: $('eu').value, status: x.status === 'novo' ? 'pegou' : x.status})}, 'Pegar pra mim')),
+    obs, el('button', {className: 'pri', style: 'margin:8px 0 16px', onclick: () => salvar([x], {obs: obs.value, responsavel: x.responsavel || $('eu').value})}, 'Salvar anotação'),
+    el('h3', {className: 'mut'}, 'Histórico'), el('div', {className: 'hist'}, x.historico || 'sem histórico'));
+  $('drawer').classList.add('on');
+}
+$('fecha').onclick = () => $('drawer').classList.remove('on');
+
+function equipe() {
+  const box = $('equipe'); box.innerHTML = '';
+  const pessoas = [...new Set(resp.concat(D.map(x => x.responsavel).filter(Boolean)))];
+  pessoas.forEach(p => {
+    const meus = D.filter(x => x.responsavel === p), c = s => meus.filter(x => x.status === s).length;
+    const contat = meus.filter(x => !['novo', 'pegou'].includes(x.status)).length, respo = meus.filter(x => ['respondeu', 'reunião', 'proposta', 'fechado'].includes(x.status)).length;
+    const taxa = contat ? Math.round(respo / contat * 100) : 0;
+    box.append(el('div', {className: 'box pessoa'}, el('h4', {}, '👤 ' + p),
+      el('div', {className: 'lin'}, el('span', {}, 'Leads com ele(a)'), el('b', {}, meus.length)),
+      st.filter(s => s !== 'novo').map(s => el('div', {className: 'lin'}, el('span', {className: 'mut'}, s), el('span', {}, c(s)))),
+      el('div', {className: 'mut', style: 'margin-top:10px'}, `Taxa de resposta: ${taxa}% (${respo}/${contat})`), el('div', {className: 'bar'}, el('i', {style: `width:${taxa}%`}))));
+  });
+  const dias = [...Array(14)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 13 + i); return d.toISOString().slice(0, 10); });
+  mkChart('cAtiv', {type: 'line', data: {labels: dias.map(d => d.slice(8) + '/' + d.slice(5, 7)), datasets: pessoas.map((p, i) => ({label: p, tension: .35, fill: false,
+    borderColor: `hsl(${260 + i * 70},80%,65%)`, data: dias.map(d => D.filter(x => x.responsavel === p && String(x.atualizado_em).startsWith(d) && x.status !== 'novo').length)}))},
+    options: {responsive: true, maintainAspectRatio: false, plugins: {legend: {position: 'bottom'}}}});
+  const regs = ['br', 'eu', 'na'], tx = r => { const a = D.filter(x => x.regiao === r && !['novo', 'pegou'].includes(x.status)); const b = a.filter(x => ['respondeu', 'reunião', 'proposta', 'fechado'].includes(x.status)); return a.length ? Math.round(b.length / a.length * 100) : 0; };
+  mkChart('cResp', {type: 'bar', data: {labels: regs.map(r => RN[r]), datasets: [{data: regs.map(tx), backgroundColor: regs.map(r => RC[r]), borderRadius: 5}]},
+    options: {responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}}, scales: {y: {max: 100, ticks: {callback: v => v + '%'}}}}});
+}
+
+function renderMural() {
+  const box = $('mural'); box.innerHTML = '';
+  if (!mural.length) { box.append(el('div', {className: 'mut'}, 'Mural vazio. Jarvis e Atom deixam recados aqui.')); return; }
+  mural.slice().reverse().forEach(m => box.append(el('div', {className: 'msg', style: `--c:${FC[m[1]] || '#22d3ee'}`},
+    el('div', {className: 'mut'}, `${m[0]} · ${m[1]} → ${m[2]}${m[3] ? ' · ' + m[3] : ''}`), el('p', {}, m[4]))));
+}
+$('mEnv').onclick = () => {
+  const msg = {de: $('eu').value, para: $('mPara').value, assunto: $('mAss').value, mensagem: $('mTxt').value};
+  if (!msg.mensagem.trim()) return toast('Escreva a mensagem');
+  google.script.run.withSuccessHandler(() => { mural.push([new Date().toLocaleString('pt-BR').slice(0, 17), msg.de, msg.para, msg.assunto, msg.mensagem]); $('mTxt').value = ''; $('mAss').value = ''; renderMural(); toast('Publicado no mural'); })
+    .withFailureHandler(e => toast('Erro: ' + e.message)).muralPainel(K, msg);
+};
+
+function salvar(lista, mud) {
+  lista.forEach(x => Object.assign(x, mud, {atualizado_em: new Date().toISOString().slice(0, 16).replace('T', ' ')}));
+  google.script.run.withSuccessHandler(n => { toast(n + ' lead(s) atualizados'); kpis(); filtrar(); if ($('drawer').classList.contains('on')) detalhe(lista[0]); })
+    .withFailureHandler(e => toast('Erro ao salvar: ' + e.message)).atualiza(K, lista.map(x => x.chave), mud);
+}
+
+$('pegar').onclick = () => {
+  const me = $('eu').value, livres = F.filter(x => !x.responsavel && x.status === 'novo').sort((a, b) => b.score - a.score).slice(0, 25);
+  if (!livres.length) return toast('Nenhum lead livre neste filtro');
+  salvar(livres, {responsavel: me, status: 'pegou'}); $('fResp').value = me; $('fSt').value = 'pegou';
+};
+$('cfgNomes').onclick = () => {
+  const box = $('det'); box.innerHTML = '';
+  const inp = el('input', {value: resp.join(', '), style: 'width:100%;margin:10px 0'});
+  box.append(el('h2', {}, 'Equipe'), el('p', {className: 'mut'}, 'Nomes separados por vírgula (ex.: Matheus, João).'), inp,
+    el('button', {className: 'pri', onclick: () => google.script.run.withSuccessHandler(l => { resp = l; montaFiltros(); toast('Equipe salva'); $('drawer').classList.remove('on'); }).salvaResponsaveis(K, inp.value)}, 'Salvar'));
+  $('drawer').classList.add('on');
+};
+$('eu').onchange = () => { try { localStorage.setItem('bw_eu', $('eu').value); } catch (e) {} };
+$('recarregar').onclick = carregar;
+$('ant').onclick = () => { pag--; render(); scrollTo(0, 0); }; $('prox').onclick = () => { pag++; render(); scrollTo(0, 0); };
+['q', 'fReg', 'fPais', 'fNicho', 'fOp', 'fFonte', 'fSt', 'fResp', 'fSc', 'fWa', 'fEm'].forEach(i => $(i).addEventListener(i === 'q' ? 'input' : 'change', filtrar));
+document.querySelectorAll('th[data-s]').forEach(th => th.onclick = () => { const k = th.dataset.s; ord = {k, d: ord.k === k ? -ord.d : (k === 'score' || k === 'minerado_em' ? -1 : 1)}; filtrar(); });
+carregar();
+</script>
+</body>
+</html>
