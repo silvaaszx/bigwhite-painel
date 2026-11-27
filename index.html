@@ -105,8 +105,17 @@ main{min-width:0;padding:30px clamp(16px,3vw,40px) 80px}
 .flow div{background:var(--panel2);border-radius:var(--r-sm);padding:10px;text-align:center}
 .flow .num{display:block;font-size:20px;font-weight:700}
 .flow small{font-size:12px;color:var(--mut)}
-.prox{display:flex;justify-content:space-between;align-items:baseline;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
-.prox .num{font-size:26px;font-weight:700;color:var(--act)}
+.agentes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+.ag{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;padding:12px;border-radius:var(--r);background:var(--panel2)}
+.ag .av{width:34px;height:34px;grid-row:span 2}
+.ag .who{font-weight:700;display:flex;align-items:center;gap:8px}
+.ag .st{font-size:12px;font-weight:600}
+.ag .st.on{color:var(--br)}.ag .st.off{color:var(--dim)}
+.ag .cd{grid-column:1/-1;margin-top:8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px;color:var(--mut)}
+.ag .cd .num{font-size:19px;font-weight:700;color:var(--tx)}
+.ag .seen{font-size:12px;color:var(--mut)}
+.pulse-on{width:7px;height:7px;border-radius:50%;background:var(--br);box-shadow:0 0 0 0 #34d39980;animation:pulse 2.4s infinite}
+@media (max-width:420px){.agentes{grid-template-columns:1fr}}
 .strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));border:1px solid var(--line);border-radius:var(--r-lg);margin-bottom:18px;overflow:hidden}
 .strip div{padding:14px 16px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);margin:0 -1px -1px 0}
 .strip .num{display:block;font-size:24px;font-weight:700}
@@ -250,7 +259,7 @@ td select{padding:5px 8px;font-size:13px}
       <div class="panel"><h2>Abordar agora</h2><p class="hint">Os leads livres com maior score e WhatsApp. Pegue e eles vão para o seu nome.</p><ol class="fila" id="fila"></ol></div>
       <div class="panel"><h2>Base por região</h2><p class="hint">Total e quanto entrou hoje.</p><div class="regs" id="regs"></div>
         <div class="flow" id="flow"></div>
-        <div class="prox"><span class="mut">Próxima mineração do Jarvis</span><b class="num" id="prox">--:--</b></div></div>
+        <div class="agentes" id="agentes"></div></div>
     </div>
     <div class="strip" id="kpis"></div>
     <div class="charts">
@@ -331,6 +340,7 @@ const $ = id => document.getElementById(id);
 const RC = {br:'#34D399', eu:'#60A5FA', na:'#FBBF24'}, RN = {br:'Brasil', eu:'Europa', na:'América do Norte'};
 const FC = {jarvis:'#A5B4FC', atom:'#F9A8D4'};
 const QUENTE = ['respondeu', 'reunião', 'proposta', 'fechado'];
+let agentesInfo = {};
 let D = [], F = [], st = [], resp = [], execs = [], mural = [], pag = 0, ord = {k:'score', d:-1}, charts = {}, primeira = true;
 const POR = 40;
 const reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -374,7 +384,7 @@ function carregar() {
     clearTimeout(timer);
     D = r.linhas.map(l => Object.fromEntries(r.campos.map((c, i) => [c, l[i]])));
     D.forEach(x => { x.score = +x.score || 0; x.ops = String(x.oportunidades || '').split(' · ').filter(Boolean); x.fonte = x.fonte || 'jarvis'; x.status = x.status || 'novo'; });
-    st = r.status; resp = r.responsaveis; execs = r.execucoes || []; mural = r.mural || [];
+    st = r.status; resp = r.responsaveis; execs = r.execucoes || []; mural = r.mural || []; agentesInfo = r.agentes || {};
     const ult = execs.length ? execs[execs.length - 1] : null;
     $('upd').textContent = 'Atualizado ' + r.geradoEm + (ult ? '. Última mineração ' + String(ult[0]).slice(-5) + ' (' + ult[1] + ')' : '');
     montaFiltros(); visaoGeral(); filtrar();
@@ -440,7 +450,7 @@ function visaoGeral() {
   [['Sem site', c(x => x.tem_site === 'não')], ['Não anunciam', c(x => x.pixel_meta === 'não' && x.google_ads !== 'sim')], ['Já anunciam', c(x => x.pixel_meta === 'sim' || x.google_ads === 'sim')],
    ['Sem chat ou IA', c(x => x.tem_site === 'sim' && x.chat_ia !== 'sim')], ['Com WhatsApp', c(x => x.whatsapp)], ['Com e-mail', c(x => x.email)], ['Via Atom', c(x => x.fonte === 'atom')]]
     .forEach(([t, v]) => k.append(el('div', {}, numEl(v, 'span'), el('small', {}, t))));
-  graficos(); timeline();
+  graficos(); timeline(); agentes();
 }
 function regiaoTxt(x) { const c = String(x.cidade || ''); return c.includes(',') ? c : [c, x.pais].filter(Boolean).join(', '); }
 function ring(score, size) {
@@ -646,14 +656,27 @@ $('fSc').oninput = () => { $('fScV').textContent = $('fSc').value; };
 let tq; $('q').addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(filtrar, 180); });
 ['fPais', 'fNicho', 'fOp', 'fFonte', 'fSt', 'fResp', 'fSc', 'fWa', 'fEm', 'fLivre'].forEach(i => $(i).addEventListener('change', filtrar));
 document.querySelectorAll('th[data-s]').forEach(th => th.onclick = () => { const k = th.dataset.s; ord = {k, d: ord.k === k ? -ord.d : (k === 'score' || k === 'minerado_em' ? -1 : 1)}; filtrar(); });
-// contagem até a próxima rodada (agendador: a cada 2h, nas horas ímpares, minuto 17)
-function proxRodada() {
-  const a = new Date(), n = new Date(a); n.setMinutes(17, 0, 0);
-  if (n.getHours() % 2 === 0) n.setHours(n.getHours() + 1); if (n <= a) n.setHours(n.getHours() + 2);
-  const s = Math.max(0, Math.round((n - a) / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60;
-  $('prox').textContent = (h ? h + 'h ' : '') + String(m).padStart(2, '0') + 'min ' + String(ss).padStart(2, '0') + 's';
+// ---------- agentes (presença + contagem até a próxima rodada) ----------
+const parse = t => { const m = String(t || '').match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) : null; };
+function proxJarvis(a) { const n = new Date(a); n.setMinutes(17, 0, 0); if (n.getHours() % 2 === 0) n.setHours(n.getHours() + 1); if (n <= a) n.setHours(n.getHours() + 2); return n; }
+function relativo(d, a) { const m = Math.round((a - d) / 60000); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `há ${Math.floor(m / 1440)} dia(s)`; }
+function dur(s) { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60; return (h ? h + 'h ' : '') + String(m).padStart(2, '0') + 'min ' + String(ss).padStart(2, '0') + 's'; }
+function agentes() {
+  const box = $('agentes'); if (!box) return; const a = new Date(); box.innerHTML = '';
+  [['jarvis', 'Jarvis'], ['atom', 'Atom']].forEach(([id, nome]) => {
+    const inf = agentesInfo[id] || {}, visto = parse(inf.visto), rod = parse(inf.ultima_rodada);
+    const online = visto && (a - visto) < 150 * 60000;
+    let prox = id === 'jarvis' ? proxJarvis(a) : (rod ? new Date(+rod + 2 * 3600000) : null);
+    const cd = prox && prox > a ? el('b', {className: 'num'}, dur(Math.round((prox - a) / 1000)))
+      : el('span', {}, id === 'atom' && !rod ? 'aguardando a 1ª rodada' : 'rodando agora ou atrasada');
+    box.append(el('div', {className: 'ag'},
+      el('div', {className: 'av', style: `background:${FC[id]}`}, nome[0]),
+      el('div', {className: 'who'}, nome, online ? el('span', {className: 'pulse-on', title: 'online'}) : null),
+      el('div', {className: 'seen'}, el('span', {className: 'st ' + (online ? 'on' : 'off')}, online ? 'Online' : visto ? 'Offline' : 'Ainda não conectou'), visto ? ', visto ' + relativo(visto, a) : ''),
+      el('div', {className: 'cd'}, el('span', {}, 'Próxima rodada'), cd)));
+  });
 }
-setInterval(proxRodada, 1000); proxRodada();
+setInterval(agentes, 1000);
 carregar();
 </script>
 </body>
