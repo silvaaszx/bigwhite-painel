@@ -16,6 +16,7 @@
   --ease:cubic-bezier(.2,.8,.2,1);
 }
 *{box-sizing:border-box}
+html{color-scheme:dark}
 html,body{margin:0;background:var(--ink);color:var(--tx);font:15px/1.5 var(--f-body);-webkit-font-smoothing:antialiased}
 button,select,input,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--act);outline-offset:2px}
@@ -46,7 +47,7 @@ main{min-width:0;padding:30px clamp(16px,3vw,40px) 80px}
 @keyframes tabIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
 /* ---------- controles ---------- */
-.btn,select,input[type=search],input:not([type]),textarea{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 12px}
+.btn,select,input[type=search],input[type=number],input[type=date],input:not([type]),textarea{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 12px}
 .btn{cursor:pointer;font-weight:600;transition:background .15s,border-color .15s,transform .1s}
 .btn:hover{border-color:#34446b;background:var(--panel2)}
 .btn:active{transform:scale(.97)}
@@ -176,6 +177,84 @@ td select{padding:5px 8px;font-size:13px}
 .compose{position:sticky;top:20px;display:flex;flex-direction:column;gap:10px}
 .compose textarea,.compose input,.compose select{width:100%}
 
+/* ---------- receita (Hoje) ---------- */
+.rec{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.rec div{background:var(--panel2);border-radius:var(--r);padding:12px 14px;min-width:0}
+.rec .num{display:block;font-size:22px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rec small{color:var(--mut);font-size:13px}
+
+/* ---------- funil ---------- */
+.kb{display:flex;gap:12px;overflow-x:auto;padding-bottom:10px;align-items:stretch}
+.kcol{flex:1 0 240px;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);display:flex;flex-direction:column;max-height:calc(100vh - 250px);min-height:260px;transition:border-color .15s,background .15s}
+.kcol.over{border-color:var(--act);background:#93c5fd0d}
+.khead{padding:14px 14px 10px;display:flex;align-items:baseline;gap:8px;border-bottom:1px solid var(--line)}
+.khead b{font:700 15px var(--f-disp);text-transform:capitalize}
+.khead .num{color:var(--mut);font-size:14px}
+.khead small{margin-left:auto;color:var(--br);font:700 12.5px var(--f-disp);white-space:nowrap}
+.kcards{padding:10px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex:1}
+.kcards .empty{padding:14px 4px;font-size:13px;text-align:center}
+.kc{background:var(--panel2);border:1px solid transparent;border-radius:var(--r);padding:10px 12px;cursor:grab;transition:border-color .15s,opacity .15s;min-width:0}
+.kc:hover{border-color:#34446b}
+.kc:active{cursor:grabbing}
+.kc.drag{opacity:.35}
+.kc .nm{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kc .mut{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kc .kf{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center;font-size:12px;color:var(--mut)}
+.kc .ret{padding:1px 8px;border-radius:99px;background:var(--line);color:#C9D1E2}
+.kc .ret.hj{background:#fbbf2426;color:var(--na)}
+.kc .ret.atr{background:#fb718526;color:var(--hot)}
+.kc .val{margin-left:auto;font:700 13px var(--f-disp);color:var(--br)}
+.kcol.min{flex:0 0 58px;cursor:pointer;align-items:center;padding:14px 0;gap:10px}
+.kcol.min .vt{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:600;color:var(--mut);white-space:nowrap}
+.kcol.min:hover .vt{color:var(--tx)}
+.kmais{font-size:12px;color:var(--dim);text-align:center;padding:6px 0 2px}
+
+/* ---------- documentos ---------- */
+.docs{display:grid;grid-template-columns:280px minmax(0,1fr);gap:18px;align-items:start}
+.dlist{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;padding:14px}
+.dpasta{margin-top:10px}
+.dpasta>div{font-size:12px;font-weight:700;color:var(--mut);letter-spacing:.03em;padding:6px 8px 4px;display:flex;align-items:center;gap:6px}
+.dpasta>div svg{width:14px;height:14px;flex:none}
+.ditem{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:var(--r-sm);cursor:pointer;font-size:14px;line-height:1.35;transition:background .15s}
+.ditem:hover{background:var(--panel2)}
+.ditem.on{background:var(--panel2);box-shadow:inset 2px 0 0 var(--act)}
+.ditem span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ditem small{display:block;color:var(--dim);font-size:11.5px}
+.dhead input.dtit{width:100%;font:700 22px/1.2 var(--f-disp);letter-spacing:-.01em;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:2px 0 10px}
+.dhead input.dtit:focus-visible{outline:0;border-bottom-color:var(--act)}
+.drow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+.drow label{display:flex;align-items:center;gap:8px}
+.drow input{width:220px;max-width:100%}
+.dst{font-size:13px;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
+.dst.sujo{color:var(--na)}
+.dst.sujo::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--na)}
+.confirma{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 12px;border:1px solid #fb718555;background:#fb718512;border-radius:var(--r);margin-bottom:12px;font-size:14px}
+.confirma span{flex:1 1 220px}
+.ed{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.ed textarea{width:100%;min-height:62vh;resize:vertical;font:13.5px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;padding:14px}
+.md{min-height:62vh;padding:2px 4px;overflow-wrap:anywhere;line-height:1.6;color:#C9D1E2;font-size:14.5px}
+.md h1{font:700 24px/1.2 var(--f-disp);letter-spacing:-.02em;color:var(--tx);margin:0 0 12px}
+.md h2{font:700 18px/1.25 var(--f-disp);color:var(--tx);margin:22px 0 8px}
+.md h3,.md h4,.md h5,.md h6{font:700 15px/1.3 var(--f-disp);color:var(--tx);margin:18px 0 6px}
+.md p{margin:0 0 10px}
+.md ul,.md ol{margin:0 0 10px;padding-left:22px}
+.md li{margin:2px 0}
+.md li.tk{list-style:none;margin-left:-20px}
+.md li.tk::before{content:"☐";margin-right:8px;color:var(--mut)}
+.md li.tk.x::before{content:"☑";color:var(--br)}
+.md blockquote{margin:0 0 12px;padding:8px 12px;border-left:3px solid var(--act);background:#93c5fd0d;color:var(--mut);font-size:13.5px;border-radius:0 var(--r-sm) var(--r-sm) 0}
+.md code{background:var(--panel2);padding:1px 5px;border-radius:5px;font-size:.9em}
+.md a{color:var(--act)}
+.md strong{color:var(--tx)}
+.md .ph{background:#fbbf2420;color:var(--na);border-radius:4px;padding:0 3px}
+.md hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+.md .tbw{overflow-x:auto;margin:0 0 12px}
+.md table{min-width:0;width:auto}
+.md th,.md td{padding:6px 12px;border:1px solid var(--line);font-size:13.5px}
+.md th{position:static;cursor:default;color:var(--tx);background:var(--panel2)}
+.md tbody tr{cursor:default}.md tbody tr:hover{background:none}
+.dmodo{display:none;margin-bottom:12px}
+
 /* ---------- gaveta, carregamento, aviso ---------- */
 #drawer{position:fixed;inset:0 0 0 auto;width:min(540px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:20;transform:translateX(102%);transition:transform .35s var(--ease);overflow:auto;padding:26px}
 #drawer.on{transform:none;box-shadow:-30px 0 60px #0006}
@@ -194,7 +273,9 @@ td select{padding:5px 8px;font-size:13px}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
 /* ---------- responsivo ---------- */
-@media (max-width:1100px){.hero{grid-template-columns:1fr}.c2,.c3{grid-column:span 3}.c4{grid-column:span 6}.mural-grid{grid-template-columns:1fr}}
+@media (max-width:1100px){.hero{grid-template-columns:1fr}.c2,.c3{grid-column:span 3}.c4{grid-column:span 6}.mural-grid{grid-template-columns:1fr}
+  .ed{grid-template-columns:1fr}.dmodo{display:inline-flex}.ed[data-m=src] .md{display:none}.ed[data-m=ver] textarea{display:none}}
+@media (max-width:760px){.dhead input.dtit{font-size:18px}.docs{grid-template-columns:1fr}.dlist{position:static;max-height:none}.kb{scroll-snap-type:x mandatory}.kcol{flex-basis:82vw;scroll-snap-align:start;max-height:calc(100vh - 300px)}.kcol.min{flex-basis:58px}}
 @media (max-width:760px){
   .app{grid-template-columns:1fr}
   .side{position:fixed;inset:auto 0 0 0;height:auto;flex-direction:row;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));border-right:0;border-top:1px solid var(--line);z-index:15;gap:0}
@@ -221,6 +302,8 @@ td select{padding:5px 8px;font-size:13px}
   <nav class="nav" id="tabs" aria-label="Seções">
     <button data-t="geral" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM14 4h6v4h-6zM4 20h6v-3H4z"/></svg>Hoje</button>
     <button data-t="leads"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Leads</button>
+    <button data-t="funil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>Funil</button>
+    <button data-t="docs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>Docs</button>
     <button data-t="equipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/></svg>Equipe</button>
     <button data-t="mural"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Mural<span class="badge" id="muralBadge" hidden></span></button>
   </nav>
@@ -243,6 +326,7 @@ td select{padding:5px 8px;font-size:13px}
         <div class="flow" id="flow"></div>
         <div class="agentes" id="agentes"></div></div>
     </div>
+    <div class="panel" id="receitaBox" hidden style="margin-bottom:18px"><h2>Receita do mês</h2><p class="hint">Fechados no mês (pela data da última atualização) e o que está em proposta agora.</p><div class="rec" id="receita"></div></div>
     <div class="strip" id="kpis"></div>
     <div class="charts">
       <div class="panel c4"><h2>Leads por dia</h2><p class="hint">Últimos 14 dias, por região.</p><div class="cv tall"><canvas id="cDia"></canvas></div></div>
@@ -284,6 +368,51 @@ td select{padding:5px 8px;font-size:13px}
       <th data-s="score">Score</th><th data-s="nome">Empresa</th><th>Por que abordar</th><th>Diagnóstico</th><th>Contato</th><th data-s="status">Status</th><th data-s="minerado_em">Entrou</th>
     </tr></thead><tbody id="tb"></tbody></table>
     <div class="pag"><button class="btn sm" id="ant">Anterior</button><span class="mut" id="pg"></span><button class="btn sm" id="prox">Próxima</button></div></div>
+  </section>
+
+  <section id="t-funil" class="tab" hidden>
+    <div class="hello"><h1>Funil</h1><p>Arraste o cartão para a próxima etapa. Clique para abrir o lead.</p></div>
+    <div class="bar">
+      <label class="chipt"><input type="checkbox" id="kbMeus">Só os meus</label>
+      <label class="chipt"><input type="checkbox" id="kbDesc">Mostrar descartados</label>
+      <span class="mut" id="kbInfo" style="margin-left:auto"></span>
+    </div>
+    <div class="kb" id="kb"></div>
+  </section>
+
+  <section id="t-docs" class="tab" hidden>
+    <div class="hello"><h1>Documentos</h1><p>A base de conhecimento da Big White: plano comercial, serviços, modelos e a pasta de cada cliente. As IAs leem a pasta Empresa antes de escrever qualquer abordagem.</p></div>
+    <div class="docs">
+      <div class="panel dlist">
+        <button class="btn pri" id="docNovo" style="width:100%;margin-bottom:12px">Novo documento</button>
+        <input type="search" id="docQ" placeholder="Buscar título ou pasta" aria-label="Buscar documento" style="width:100%;margin-bottom:8px">
+        <div id="docLista"></div>
+      </div>
+      <div class="panel dedit" id="docEd">
+        <div class="empty" id="docVazio">Escolha um documento à esquerda ou crie um novo.</div>
+        <div id="docForm" hidden>
+          <div class="dhead">
+            <input id="docTit" class="dtit" placeholder="Título do documento" aria-label="Título">
+            <div class="drow">
+              <label class="mut">Pasta <input id="docPasta" list="docPastas" placeholder="Ex.: Empresa" aria-label="Pasta"></label>
+              <datalist id="docPastas"></datalist>
+              <span class="dst" id="docSt"></span>
+              <span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn sm" id="docApagar">Apagar</button>
+                <button class="btn sm pri" id="docSalvar" title="Ctrl+S">Salvar</button>
+              </span>
+            </div>
+            <div class="confirma" id="docConf" hidden></div>
+            <div class="seg dmodo" id="docModo" role="group" aria-label="Modo"><button data-m="src" class="on">Escrever</button><button data-m="ver">Visualizar</button></div>
+          </div>
+          <div class="ed" id="docArea" data-m="src">
+            <textarea id="docTxt" spellcheck="true" aria-label="Conteúdo em markdown" placeholder="# Título&#10;&#10;Escreva em markdown: ## seções, **negrito**, *itálico*, - listas, [link](https://...)"></textarea>
+            <div class="md" id="docVer" aria-label="Pré-visualização"></div>
+          </div>
+          <p class="mut" style="margin:10px 0 0" id="docMeta"></p>
+        </div>
+      </div>
+    </div>
   </section>
 
   <section id="t-equipe" class="tab" hidden>
@@ -349,6 +478,7 @@ const svgEl = (tag, attrs) => { const e = document.createElementNS('http://www.w
 const url = u => /^https?:\/\//i.test(u || '') ? u : '';
 const fmt = n => Number(n || 0).toLocaleString('pt-BR');
 const eu = () => $('eu').value;
+const brl = n => Number(n || 0).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL', maximumFractionDigits: Number(n) % 1 ? 2 : 0});
 const dia = t => { const s = String(t || ''); return s.length >= 10 ? s.slice(8, 10) + '/' + s.slice(5, 7) : ''; };
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2400); }
 function countUp(node, v, ms) {
@@ -363,9 +493,11 @@ const lead = x => Object.assign(x, {score: +x.score || 0, ops: String(x.oportuni
 // ---------- abas ----------
 function abrirAba(t) {
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
-  ['geral', 'leads', 'equipe', 'mural'].forEach(n => $('t-' + n).hidden = n !== t);
+  ['geral', 'leads', 'funil', 'docs', 'equipe', 'mural'].forEach(n => $('t-' + n).hidden = n !== t);
   try { localStorage.setItem('bw_tab', t); } catch (e) {}
   if (t === 'equipe') equipe();
+  if (t === 'funil') funil();
+  if (t === 'docs') docsAbrir();
   if (t === 'mural') { renderMural(); try { localStorage.setItem('bw_mural_visto', String(mural.length)); } catch (e) {} $('muralBadge').hidden = true; }
   scrollTo({top: 0});
 }
@@ -384,7 +516,7 @@ async function carregar(silencioso) {
     let visto = 0; try { visto = +localStorage.getItem('bw_mural_visto') || 0; } catch (e) {}
     const novas = Math.max(0, mural.length - visto); $('muralBadge').textContent = novas; $('muralBadge').hidden = !novas;
     if (primeira) { let t = null; try { t = localStorage.getItem('bw_tab'); } catch (e) {} if (t && t !== 'geral') abrirAba(t); primeira = false; }
-    else if (!$('t-equipe').hidden) equipe(); else if (!$('t-mural').hidden) renderMural();
+    else if (!$('t-equipe').hidden) equipe(); else if (!$('t-mural').hidden) renderMural(); else if (!$('t-funil').hidden && !kbArr) funil();
     $('load').style.opacity = 0; setTimeout(() => $('load').hidden = true, 400);
   } catch (e) { $('loadTxt').textContent = 'Não consegui carregar: ' + e.message; $('load').hidden = false; }
 }
@@ -429,6 +561,13 @@ function visaoGeral() {
   const flow = $('flow'); flow.innerHTML = '';
   [['Com alguém', ps.pegou], ['Contatados', ps.contatado], ['Conversando', (ps.respondeu || 0) + (ps['reunião'] || 0) + (ps.proposta || 0)], ['Fechados', ps.fechado]]
     .forEach(([t, v]) => flow.append(el('div', {}, numEl(v, 'span'), el('small', {}, t))));
+  const rc = R.receita; $('receitaBox').hidden = !rc;
+  if (rc) {
+    const rb = $('receita'); rb.innerHTML = '';
+    [['Fechados no mês', fmt(rc.fechados_mes)], ['Receita do mês', brl(rc.receita_mes)], ['Ticket médio', rc.ticket_medio ? brl(rc.ticket_medio) : '—'],
+     ['Em proposta' + (rc.propostas ? ' (' + fmt(rc.propostas) + ')' : ''), brl(rc.pipeline_proposta)]]
+      .forEach(([t, v]) => rb.append(el('div', {}, el('span', {className: 'num'}, v), el('small', {}, t))));
+  }
   const k = $('kpis'); k.innerHTML = '';
   [['Sem site', sg.sem_site], ['Não anunciam', sg.nao_anunciam], ['Já anunciam', sg.ja_anunciam], ['Sem chat ou IA', sg.sem_chat],
    ['Com WhatsApp', sg.com_whatsapp], ['Com e-mail', sg.com_email], ['Via Atom', (R.por_fonte || {}).atom]]
@@ -549,10 +688,12 @@ function render() {
 function detalhe(x) {
   const d = $('det'); d.innerHTML = '';
   const obs = el('textarea', {rows: 4, style: 'width:100%', value: x.obs || '', placeholder: 'O que foi falado e qual o próximo passo'});
+  const serv = el('input', {value: x.servico || '', placeholder: 'Ex.: tráfego pago + site', 'aria-label': 'Serviço', style: 'width:100%'});
+  const val = el('input', {type: 'number', min: 0, step: 50, value: x.valor == null ? '' : x.valor, placeholder: '0', 'aria-label': 'Valor em reais', style: 'width:100%'});
   const ret = el('input', {type: 'date', value: x.retorno_em ? String(x.retorno_em).slice(0, 10) : '', 'aria-label': 'Retornar em'});
   const campos = [['Oportunidades', x.ops.join(', ') || '—'], ['Categoria', x.categoria || x.nicho], ['Local', regiaoTxt(x)], ['Google', x.nota ? `${x.nota}★, ${x.avaliacoes} avaliações` : '—'],
     ['Telefone', x.telefone || '—'], ['E-mail', x.email || '—'], ['Site', x.site || '—'], ['Pixel Meta', x.pixel_meta || '—'], ['Google Ads', x.google_ads || '—'],
-    ['Chat/IA', x.chat_ia || '—'], ['Agendamento', x.agendamento || '—'], ['Fonte', x.fonte === 'atom' ? 'Atom' : 'Jarvis'], ['Entrou em', String(x.minerado_em || '').slice(0, 16).replace('T', ' ')], ['Responsável', x.responsavel || 'livre']];
+    ['Chat/IA', x.chat_ia || '—'], ['Agendamento', x.agendamento || '—'], ['Status', x.status], ['Fonte', x.fonte === 'atom' ? 'Atom' : 'Jarvis'], ['Entrou em', String(x.minerado_em || '').slice(0, 16).replace('T', ' ')], ['Responsável', x.responsavel || 'livre']];
   d.append(el('div', {style: 'display:flex;gap:14px;align-items:center;margin-bottom:10px'}, ring(x.score, 54), el('h2', {}, x.nome)),
     el('p', {className: 'g', style: 'max-width:none;margin:0 0 14px'}, String(x.gancho || '').replace(x.nome + ': ', '')), contatos(x),
     el('dl', {className: 'dl'}, campos.map(([a, b]) => [el('dt', {}, a), el('dd', {}, b)])),
@@ -560,6 +701,10 @@ function detalhe(x) {
       el('button', {className: 'btn pri', onclick: () => salvar([x], {responsavel: eu(), status: x.status === 'novo' ? 'pegou' : x.status})}, x.responsavel === eu() ? 'Está com você' : 'Pegar para mim')),
     el('label', {className: 'mut', style: 'display:flex;gap:10px;align-items:center;margin-bottom:12px'}, 'Retornar em', ret,
       el('button', {className: 'btn sm', onclick: () => salvar([x], {retorno_em: ret.value, responsavel: x.responsavel || eu()})}, 'Salvar retorno')),
+    el('div', {style: 'display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:8px 10px;align-items:end;margin-bottom:8px'},
+      el('label', {className: 'mut', style: 'display:flex;flex-direction:column;gap:4px'}, 'Serviço', serv),
+      el('label', {className: 'mut', style: 'display:flex;flex-direction:column;gap:4px'}, 'Valor (R$)', val)),
+    el('button', {className: 'btn sm', style: 'margin-bottom:16px', onclick: () => salvar([x], {servico: serv.value.trim(), valor: val.value, responsavel: x.responsavel || eu()})}, 'Salvar serviço e valor'),
     obs, el('button', {className: 'btn', style: 'margin:8px 0 22px', onclick: () => salvar([x], {obs: obs.value, responsavel: x.responsavel || eu()})}, 'Salvar anotação'),
     el('h3', {style: 'font:700 15px var(--f-disp);margin:0 0 8px'}, 'Histórico'), el('div', {className: 'hist'}, x.historico || 'Nada registrado ainda.'));
   $('drawer').classList.add('on'); $('veu').classList.add('on'); $('fecha').focus();
@@ -620,11 +765,13 @@ async function salvar(lista, mud) {
   try {
     const r = await api('atualiza', Object.assign({chaves: lista.map(x => x.chave), quem: eu()}, mud));
     lista.forEach(x => Object.assign(x, mud));
-    const n = r.atualizados;
-    toast(mud.status === 'pegou' && n > 1 ? `${n} leads agora estão com ${mud.responsavel}` : mud.status === 'pegou' ? 'Lead com ' + mud.responsavel : mud.retorno_em !== undefined ? 'Retorno salvo' : 'Salvo');
+    const n = r.atualizados, cli = r.clientes_criados || [];
+    if (cli.length) DOCS = null;
+    toast(cli.length ? 'Fechado. Pasta criada em Docs: ' + cli.join(', ') : mud.status === 'pegou' && n > 1 ? `${n} leads agora estão com ${mud.responsavel}` : mud.status === 'pegou' ? 'Lead com ' + mud.responsavel : mud.retorno_em !== undefined ? 'Retorno salvo' : 'Salvo');
     if ($('drawer').classList.contains('on')) detalhe(lista[0]);
     carregar(true);
-  } catch (e) { toast('Não salvou: ' + e.message); }
+    return true;
+  } catch (e) { toast('Não salvou: ' + e.message); if (!$('t-funil').hidden) funil(); return false; }
 }
 $('pegar').onclick = async () => {
   try {
@@ -643,7 +790,7 @@ $('cfgNomes').onclick = () => {
       resp = r.responsaveis; montaFiltros(); visaoGeral(); toast('Equipe salva'); fechaGaveta(); } catch (e) { toast('Não salvou: ' + e.message); } }}, 'Salvar nomes'));
   $('drawer').classList.add('on'); $('veu').classList.add('on');
 };
-function setEu(v) { $('eu').value = v; $('euM').value = v; try { localStorage.setItem('bw_eu', v); } catch (e) {} visaoGeral(); }
+function setEu(v) { $('eu').value = v; $('euM').value = v; try { localStorage.setItem('bw_eu', v); } catch (e) {} visaoGeral(); if (!$('t-funil').hidden && $('kbMeus').checked) funil(); }
 $('eu').onchange = () => setEu($('eu').value); $('euM').onchange = () => setEu($('euM').value);
 $('recarregar').onclick = () => carregar(); $('recarregarM').onclick = () => carregar();
 $('ant').onclick = () => { pag--; filtrar(true); scrollTo({top: 0}); }; $('prox').onclick = () => { pag++; filtrar(true); scrollTo({top: 0}); };
@@ -653,6 +800,195 @@ $('fSc').oninput = () => { $('fScV').textContent = $('fSc').value; };
 let tq; $('q').addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(() => filtrar(), 300); });
 ['fPais', 'fNicho', 'fOp', 'fFonte', 'fSt', 'fResp', 'fSc', 'fWa', 'fEm', 'fLivre'].forEach(i => $(i).addEventListener('change', () => filtrar()));
 document.querySelectorAll('th[data-s]').forEach(th => th.onclick = () => { const k = th.dataset.s; ord = {k, d: ord.k === k ? (ord.d === 'desc' ? 'asc' : 'desc') : (k === 'score' || k === 'minerado_em' ? 'desc' : 'asc')}; filtrar(); });
+
+// ---------- funil (kanban) ----------
+const FUNIL = ['pegou', 'contatado', 'respondeu', 'reunião', 'proposta', 'fechado'];
+let KB = null, kbArr = null;
+async function funil() {
+  const id = (funil.n = (funil.n || 0) + 1);
+  try {
+    const r = await api('painel_funil', $('kbMeus').checked ? {responsavel: eu()} : {});
+    if (id !== funil.n) return;
+    KB = r; renderFunil();
+  } catch (e) { toast('Não carregou o funil: ' + e.message); }
+}
+function renderFunil() {
+  if (!KB) return;
+  const box = $('kb'), cols = KB.colunas || {}, tot = KB.totais || {}, hj = String(KB.hoje || ''), desc = $('kbDesc').checked;
+  const sx = box.scrollLeft; box.innerHTML = '';
+  FUNIL.concat('descartado').forEach(s => {
+    const t = tot[s] || {n: 0, valor: 0}, cards = cols[s] || [], min = s === 'descartado' && !desc;
+    const col = el('div', {className: 'kcol' + (min ? ' min' : '')});
+    col.addEventListener('dragover', ev => { if (!kbArr) return; ev.preventDefault(); ev.dataTransfer.dropEffect = 'move'; col.classList.add('over'); });
+    col.addEventListener('dragleave', ev => { if (!col.contains(ev.relatedTarget)) col.classList.remove('over'); });
+    col.addEventListener('drop', ev => { ev.preventDefault(); col.classList.remove('over'); const x = kbArr; kbArr = null; if (x && x.status !== s) mover(x, s); });
+    if (min) {
+      col.title = 'Mostrar descartados. Solte um cartão aqui para descartar.';
+      col.onclick = () => { $('kbDesc').checked = true; renderFunil(); };
+      col.append(el('span', {className: 'num', style: 'color:var(--mut)'}, fmt(t.n)), el('span', {className: 'vt'}, 'Descartados'));
+    } else {
+      const lista = el('div', {className: 'kcards'});
+      col.append(el('div', {className: 'khead'}, el('b', {}, s), el('span', {className: 'num'}, fmt(t.n)), t.valor ? el('small', {}, brl(t.valor)) : null), lista);
+      if (!cards.length) lista.append(el('div', {className: 'empty'}, 'Solte um lead aqui'));
+      cards.forEach(x => lista.append(cartao(x, hj)));
+      if (t.n > cards.length) lista.append(el('div', {className: 'kmais'}, `mostrando ${cards.length} de ${fmt(t.n)}, os mais recentes`));
+    }
+    box.append(col);
+  });
+  box.scrollLeft = sx;
+  const n = Object.values(tot).reduce((a, b) => a + (b.n || 0), 0);
+  $('kbInfo').textContent = fmt(n) + (n === 1 ? ' lead' : ' leads') + ' no funil' + ($('kbMeus').checked ? ' com ' + eu() : '');
+}
+function cartao(x, hj) {
+  const r = x.retorno_em ? String(x.retorno_em).slice(0, 10) : '';
+  const c = el('div', {className: 'kc', draggable: true, tabIndex: 0, role: 'button', 'aria-label': 'Abrir ' + x.nome},
+    el('div', {className: 'nm'}, x.nome),
+    el('div', {className: 'mut'}, [x.nicho, x.cidade].filter(Boolean).join(' · ') || '—'),
+    el('div', {className: 'kf'}, el('span', {}, x.responsavel || 'sem responsável'),
+      r ? el('span', {className: 'ret' + (r < hj ? ' atr' : r === hj ? ' hj' : '')}, (r < hj ? 'atrasado ' : r === hj ? 'hoje ' : 'retorno ') + dia(r)) : null,
+      x.valor ? el('span', {className: 'val'}, brl(x.valor)) : null));
+  c.addEventListener('dragstart', ev => { kbArr = x; c.classList.add('drag'); ev.dataTransfer.effectAllowed = 'move'; try { ev.dataTransfer.setData('text/plain', x.chave); } catch (e) {} });
+  c.addEventListener('dragend', () => { c.classList.remove('drag'); kbArr = null; document.querySelectorAll('.kcol.over').forEach(k => k.classList.remove('over')); });
+  c.onclick = () => abrirLead(x.chave);
+  c.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrirLead(x.chave); } };
+  return c;
+}
+function mover(x, s) {
+  // otimista: move o cartão já; o salvar() recarrega o funil do banco (e desfaz se falhar)
+  const cols = KB.colunas, tot = KB.totais, de = x.status, v = Number(x.valor) || 0;
+  cols[de] = (cols[de] || []).filter(y => y.chave !== x.chave);
+  cols[s] = [x].concat(cols[s] || []);
+  tot[de] = {n: Math.max(0, ((tot[de] || {}).n || 1) - 1), valor: ((tot[de] || {}).valor || 0) - v};
+  tot[s] = {n: ((tot[s] || {}).n || 0) + 1, valor: ((tot[s] || {}).valor || 0) + v};
+  renderFunil();
+  salvar([x], {status: s, responsavel: x.responsavel || eu()});
+}
+async function abrirLead(chave) {
+  try { const r = await api('painel_lead', {chave}); detalhe(lead(r.lead)); } catch (e) { toast('Não abriu o lead: ' + e.message); }
+}
+$('kbMeus').onchange = () => funil();
+$('kbDesc').onchange = () => renderFunil();
+
+// ---------- documentos ----------
+let DOCS = null, docAtual = null, docBase = null;
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const ordPasta = p => p === 'Empresa' ? '0' : p === 'Modelos' ? '1' : p.startsWith('Clientes/') ? '2' + p : '3' + p;
+const icoPasta = () => { const s = svgEl('svg', {viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linejoin': 'round'});
+  s.append(svgEl('path', {d: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'})); return s; };
+async function docsAbrir(forcar) {
+  if (DOCS && !forcar) return renderDocs();
+  try { DOCS = (await api('doc_listar')).docs || []; renderDocs(); } catch (e) { toast('Não carregou os documentos: ' + e.message); }
+}
+function renderDocs() {
+  const q = norm($('docQ').value), box = $('docLista'), g = {}; box.innerHTML = '';
+  (DOCS || []).filter(d => !q || norm(d.pasta + ' ' + d.titulo).includes(q)).forEach(d => (g[d.pasta] = g[d.pasta] || []).push(d));
+  const pastas = Object.keys(g).sort((a, b) => ordPasta(a).localeCompare(ordPasta(b), 'pt-BR'));
+  if (!pastas.length) box.append(el('p', {className: 'mut'}, q ? 'Nada encontrado.' : 'Nenhum documento ainda.'));
+  pastas.forEach(p => box.append(el('div', {className: 'dpasta'}, el('div', {}, icoPasta(), p),
+    g[p].map(d => el('button', {className: 'ditem' + (docAtual && docAtual.id === d.id ? ' on' : ''), onclick: () => trocarDoc(() => abrirDoc(d.id))},
+      el('span', {}, d.titulo), el('small', {}, [d.autor, dia(d.atualizado_em)].filter(Boolean).join(' · ')))))));
+  const dl = $('docPastas'); dl.innerHTML = '';
+  [...new Set(['Empresa', 'Modelos'].concat((DOCS || []).map(d => d.pasta)))].forEach(p => dl.append(el('option', {value: p})));
+}
+const sujo = () => !!docAtual && ($('docTit').value !== docBase.titulo || $('docPasta').value !== docBase.pasta || $('docTxt').value !== docBase.conteudo);
+function marcaDoc() {
+  const s = sujo(), e = $('docSt');
+  e.className = 'dst' + (s ? ' sujo' : ''); e.textContent = s ? 'Alterações não salvas' : docAtual && docAtual.id ? 'Salvo' : 'Documento novo';
+}
+function confirmar(msg, rotulo, fn) {
+  const c = $('docConf'); c.innerHTML = ''; c.hidden = false;
+  c.append(el('span', {}, msg), el('button', {className: 'btn sm', onclick: () => { c.hidden = true; }}, 'Cancelar'),
+    el('button', {className: 'btn sm pri', style: 'background:var(--hot);border-color:var(--hot);color:#2a0a12', onclick: () => { c.hidden = true; fn(); }}, rotulo));
+  c.querySelector('.pri').focus();
+}
+function trocarDoc(fn) {
+  if (!sujo()) return fn();
+  confirmar('Este documento tem alterações não salvas.', 'Descartar alterações', fn);
+}
+async function abrirDoc(id) {
+  try { const r = await api('doc_ler', {id}); carregaDoc(r.doc); } catch (e) { toast('Não abriu o documento: ' + e.message); }
+}
+function carregaDoc(d) {
+  docAtual = d; docBase = {titulo: d.titulo || '', pasta: d.pasta || '', conteudo: d.conteudo || ''};
+  $('docTit').value = docBase.titulo; $('docPasta').value = docBase.pasta; $('docTxt').value = docBase.conteudo;
+  $('docVazio').hidden = true; $('docForm').hidden = false; $('docConf').hidden = true; $('docApagar').hidden = !d.id;
+  $('docMeta').textContent = d.id ? `Criado em ${String(d.criado_em || '').slice(0, 16)}. Última edição ${String(d.atualizado_em || '').slice(0, 16)}${d.autor ? ' por ' + d.autor : ''}.` : 'Escolha a pasta (ou digite uma nova) e salve com Ctrl+S.';
+  verDoc(); marcaDoc(); renderDocs();
+  if (matchMedia('(max-width:760px)').matches) $('docEd').scrollIntoView({behavior: reduz ? 'auto' : 'smooth', block: 'start'});
+}
+async function salvarDoc() {
+  if (!docAtual) return;
+  const pasta = $('docPasta').value.trim(), titulo = $('docTit').value.trim(), conteudo = $('docTxt').value;
+  if (!titulo) { $('docTit').focus(); return toast('Dê um título ao documento'); }
+  if (!pasta) { $('docPasta').focus(); return toast('Escolha ou digite uma pasta'); }
+  $('docSalvar').disabled = true;
+  try {
+    const r = await api('doc_salvar', {id: docAtual.id || undefined, versao: docAtual.versao || undefined, pasta, titulo, conteudo, autor: eu()});
+    Object.assign(docAtual, {id: r.id, versao: r.versao, pasta, titulo, conteudo, autor: eu()});
+    docBase = {titulo, pasta, conteudo}; $('docTit').value = titulo; $('docPasta').value = pasta;
+    $('docApagar').hidden = false; $('docMeta').textContent = 'Salvo agora por ' + eu() + '.';
+    marcaDoc(); toast('Documento salvo'); docsAbrir(true);
+  } catch (e) {
+    if (/conflito/.test(e.message)) confirmar('Outra pessoa salvou este documento depois que você abriu. Copie o seu texto antes de recarregar.', 'Recarregar a versão salva', () => abrirDoc(docAtual.id));
+    else toast('Não salvou: ' + e.message);
+  }
+  $('docSalvar').disabled = false;
+}
+$('docNovo').onclick = () => trocarDoc(() => { carregaDoc({id: null, pasta: docAtual ? docAtual.pasta : 'Empresa', titulo: '', conteudo: ''}); $('docTit').focus(); });
+$('docSalvar').onclick = salvarDoc;
+$('docApagar').onclick = () => { if (docAtual && docAtual.id) confirmar(`Apagar “${docAtual.titulo}”? Isso não pode ser desfeito.`, 'Apagar', async () => {
+  try { await api('doc_apagar', {id: docAtual.id}); docAtual = null; $('docForm').hidden = true; $('docVazio').hidden = false; toast('Documento apagado'); docsAbrir(true); }
+  catch (e) { toast('Não apagou: ' + e.message); } }); };
+let tdoc; $('docTxt').addEventListener('input', () => { marcaDoc(); clearTimeout(tdoc); tdoc = setTimeout(verDoc, 120); });
+['docTit', 'docPasta'].forEach(i => $(i).addEventListener('input', marcaDoc));
+$('docQ').addEventListener('input', renderDocs);
+document.querySelectorAll('#docModo button').forEach(b => b.onclick = () => { $('docArea').dataset.m = b.dataset.m; document.querySelectorAll('#docModo button').forEach(x => x.classList.toggle('on', x === b)); if (b.dataset.m === 'ver') verDoc(); });
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !$('t-docs').hidden && !$('docForm').hidden) { e.preventDefault(); salvarDoc(); } });
+addEventListener('beforeunload', e => { if (sujo()) { e.preventDefault(); e.returnValue = ''; } });
+function verDoc() { $('docVer').innerHTML = md($('docTxt').value); }
+
+// markdown mínimo e seguro: escapa todo o HTML primeiro; só gera títulos, negrito, itálico, código, listas, citações, tabelas simples e links https
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+function inline(s) {
+  const tk = [], guarda = h => '\u0000' + (tk.push(h) - 1) + '\u0000';
+  s = s.replace(/`([^`]+)`/g, (_, c) => guarda('<code>' + c + '</code>'));
+  s = s.replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, (_, t, u) => guarda('<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + t + '</a>'));
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?![*\w])/g, '$1<em>$2</em>');
+  s = s.replace(/(^|[^\w])_([^_\s][^_]*?)_(?!\w)/g, '$1<em>$2</em>');
+  s = s.replace(/\{\{(\w+)\}\}/g, '<span class="ph">{{$1}}</span>');
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => tk[+i]);
+}
+function md(src) {
+  const L = esc(src).replace(/\r/g, '').split('\n'), out = [];
+  const UL = /^\s*[-*+]\s+/, OL = /^\s*\d+[.)](\s+|$)/, QT = /^&gt;\s?/, TB = /^\s*\|.*\|\s*$/, HD = /^(#{1,6})\s+(.*)$/, HR = /^\s*(-{3,}|\*{3,}|_{3,})\s*$/;
+  const bloco = l => HD.test(l) || HR.test(l) || UL.test(l) || OL.test(l) || QT.test(l) || TB.test(l);
+  const cel = l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+  let i = 0;
+  while (i < L.length) {
+    const l = L[i]; let m;
+    if (!l.trim()) { i++; continue; }
+    if ((m = l.match(HD))) { const n = m[1].length; out.push(`<h${n}>${inline(m[2])}</h${n}>`); i++; continue; }
+    if (HR.test(l)) { out.push('<hr>'); i++; continue; }
+    if (QT.test(l)) { const b = []; while (i < L.length && QT.test(L[i])) b.push(inline(L[i++].replace(QT, ''))); out.push('<blockquote>' + b.join('<br>') + '</blockquote>'); continue; }
+    if (UL.test(l)) {
+      const it = [];
+      while (i < L.length && UL.test(L[i])) { const t = L[i++].replace(UL, ''), c = t.match(/^\[( |x|X)\]\s*/);
+        it.push(c ? `<li class="tk${c[1] === ' ' ? '' : ' x'}">${inline(t.slice(c[0].length))}</li>` : '<li>' + inline(t) + '</li>'); }
+      out.push('<ul>' + it.join('') + '</ul>'); continue;
+    }
+    if (OL.test(l)) { const it = []; while (i < L.length && OL.test(L[i])) it.push('<li>' + inline(L[i++].replace(OL, '')) + '</li>'); out.push('<ol>' + it.join('') + '</ol>'); continue; }
+    if (TB.test(l)) {
+      const rows = []; while (i < L.length && TB.test(L[i])) rows.push(L[i++]);
+      const sep = rows.length > 1 && /^[\s|:-]+$/.test(rows[1]), head = sep ? cel(rows[0]) : null, body = rows.slice(sep ? 2 : 0).map(cel);
+      out.push('<div class="tbw"><table>' + (head ? '<thead><tr>' + head.map(c => '<th>' + inline(c) + '</th>').join('') + '</tr></thead>' : '') +
+        '<tbody>' + body.map(r => '<tr>' + r.map(c => '<td>' + inline(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'); continue;
+    }
+    const p = []; while (i < L.length && L[i].trim() && !(p.length && bloco(L[i]))) p.push(inline(L[i++]));
+    out.push('<p>' + p.join('<br>') + '</p>');
+  }
+  return out.join('\n');
+}
 
 // ---------- agentes ----------
 const parse = t => { const m = String(t || '').match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) : null; };
