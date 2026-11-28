@@ -1,27 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Kaito · Leads</title><script>
-/* Painel fora do Google: mesma página do Apps Script, mas os dados vêm da API por fetch SEM cookies
-   (credentials: 'omit'), então funciona em qualquer navegador, com qualquer conta Google logada. */
-const API = "https://script.google.com/macros/s/AKfycbwl647_dX6xj0ezAy0JGIJ1MSUeronXk71xXNZykhx6SnP_2WSOzJLtHZXi5Ynxd8PkcA/exec";
-const K = (() => { const h = new URLSearchParams(location.hash.slice(1)).get('k');
-  try { if (h) localStorage.setItem('bw_k', h); return h || localStorage.getItem('bw_k') || ''; } catch (e) { return h || ''; } })();
-async function bwCall(nome, args) {
-  if (nome === 'dados' || nome === 'presenca') {
-    const r = await fetch(API + '?api=' + nome + '&k=' + encodeURIComponent(args[0]), {credentials: 'omit', redirect: 'follow'});
-    const j = await r.json(); if (j.ok === false) throw new Error(j.erro === 'token' ? 'Chave inválida. Use o link completo (#k=...).' : j.erro); return j;
-  }
-  const r = await fetch(API, {method: 'POST', credentials: 'omit', redirect: 'follow', body: JSON.stringify({token: args[0], acao: 'painel_' + nome, args: args.slice(1)})});
-  const j = await r.json(); if (!j.ok) throw new Error(j.erro); return j.r;
-}
-function bwRun(ok, fail) { return new Proxy({}, {get(_, n) {
-  if (n === 'withSuccessHandler') return f => bwRun(f, fail);
-  if (n === 'withFailureHandler') return f => bwRun(ok, f);
-  return (...a) => bwCall(n, a).then(r => ok && ok(r), err => fail && fail(err));
-}}); }
-window.google = {script: {get run() { return bwRun(); }}};
-</script>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Kaito · Leads</title>
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -256,6 +236,7 @@ td select{padding:5px 8px;font-size:13px}
 
   <section id="t-geral" class="tab">
     <div class="hello"><h1 id="saud">Bom dia</h1><p id="frase"></p></div>
+    <div class="panel" id="retornos" hidden style="margin-bottom:18px"><h2>Retornos de hoje</h2><p class="hint">Leads com retorno marcado para hoje ou atrasado.</p><ol class="fila" id="retLista"></ol></div>
     <div class="hero">
       <div class="panel"><h2>Abordar agora</h2><p class="hint">Os leads livres com maior score e WhatsApp. Pegue e eles vão para o seu nome.</p><ol class="fila" id="fila"></ol></div>
       <div class="panel"><h2>Base por região</h2><p class="hint">Total e quanto entrou hoje.</p><div class="regs" id="regs"></div>
@@ -335,16 +316,28 @@ td select{padding:5px 8px;font-size:13px}
 <aside id="drawer" aria-label="Detalhes do lead"><button class="btn sm" id="fecha" aria-label="Fechar">Fechar</button><div id="det"></div></aside>
 <div class="toast" id="toast" role="status"></div>
 
+<script>window.KAITO = {"api": "https://vrhzostwyrvpbbfqroih.supabase.co/rest/v1/rpc/api", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyaHpvc3R3eXJ2cGJiZnFyb2loIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MzU3ODIsImV4cCI6MjExMTQxMTc4Mn0.4AaRJX4j_s44Pd5eIvwWTrsjUuymkWLtv4KLv0esY0k"};</script>
 <script>
-/* K vem do link (#k=) */
+// Kaito · painel (versão Supabase). API e chave anon vêm de window.KAITO = {api, anon}; a chave do painel vem do link (#k=).
 const $ = id => document.getElementById(id);
+const K = (() => { const h = new URLSearchParams(location.hash.slice(1)).get('k');
+  try { if (h) localStorage.setItem('bw_k', h); return h || localStorage.getItem('bw_k') || ''; } catch (e) { return h || ''; } })();
 const RC = {br:'#34D399', eu:'#60A5FA', na:'#FBBF24'}, RN = {br:'Brasil', eu:'Europa', na:'América do Norte'};
 const FC = {jarvis:'#A5B4FC', atom:'#F9A8D4'};
+const ST = ['novo','pegou','contatado','respondeu','reunião','proposta','fechado','descartado'];
 const QUENTE = ['respondeu', 'reunião', 'proposta', 'fechado'];
-let agentesInfo = {};
-let D = [], F = [], st = [], resp = [], execs = [], mural = [], pag = 0, ord = {k:'score', d:-1}, charts = {}, primeira = true;
+let R = {}, resp = [], agentesInfo = {}, mural = [], F = [], total = 0, pag = 0, ord = {k:'score', d:'desc'}, charts = {}, primeira = true;
 const POR = 40;
 const reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+async function api(acao, extra) {
+  const r = await fetch(window.KAITO.api, {method: 'POST', credentials: 'omit',
+    headers: {'Content-Type': 'application/json', apikey: window.KAITO.anon, Authorization: 'Bearer ' + window.KAITO.anon},
+    body: JSON.stringify({p: Object.assign({token: K, acao}, extra || {})})});
+  const j = await r.json();
+  if (!j || j.ok === false) throw new Error(j && j.erro === 'token' ? 'Chave inválida. Use o link completo (#k=...).' : (j && (j.erro || j.message)) || 'erro');
+  return j;
+}
 
 function el(tag, props, ...kids) {
   const e = document.createElement(tag);
@@ -354,17 +347,18 @@ function el(tag, props, ...kids) {
 }
 const svgEl = (tag, attrs) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
 const url = u => /^https?:\/\//i.test(u || '') ? u : '';
-const fmt = n => Number(n).toLocaleString('pt-BR');
-const hoje = () => new Date().toISOString().slice(0, 10);
+const fmt = n => Number(n || 0).toLocaleString('pt-BR');
 const eu = () => $('eu').value;
+const dia = t => { const s = String(t || ''); return s.length >= 10 ? s.slice(8, 10) + '/' + s.slice(5, 7) : ''; };
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2400); }
 function countUp(node, v, ms) {
-  if (reduz) { node.textContent = fmt(v); return; }
+  v = Number(v || 0); if (reduz) { node.textContent = fmt(v); return; }
   const t0 = performance.now(), d = ms || 1000;
   const f = t => { const p = Math.min(1, (t - t0) / d); node.textContent = fmt(Math.round(v * (1 - Math.pow(1 - p, 4)))); if (p < 1) requestAnimationFrame(f); };
   requestAnimationFrame(f);
 }
 const numEl = (v, tag) => { const b = el(tag || 'b', {className: 'num'}, '0'); countUp(b, v); return b; };
+const lead = x => Object.assign(x, {score: +x.score || 0, ops: String(x.oportunidades || '').split(' · ').filter(Boolean), fonte: x.fonte || 'jarvis', status: x.status || 'novo'});
 
 // ---------- abas ----------
 function abrirAba(t) {
@@ -377,93 +371,75 @@ function abrirAba(t) {
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => abrirAba(b.dataset.t));
 
-// ---------- dados ----------
-function carregar(silencioso) {
+// ---------- carregar ----------
+async function carregar(silencioso) {
   if (!silencioso) { $('load').hidden = false; $('load').style.opacity = 1; }
-  const timer = setTimeout(() => { $('loadTxt').textContent = 'A base está grande, falta pouco'; }, 15000);
-  google.script.run.withSuccessHandler(r => {
-    clearTimeout(timer);
-    D = r.linhas.map(l => Object.fromEntries(r.campos.map((c, i) => [c, l[i]])));
-    D.forEach(x => { x.score = +x.score || 0; x.ops = String(x.oportunidades || '').split(' · ').filter(Boolean); x.fonte = x.fonte || 'jarvis'; x.status = x.status || 'novo'; });
-    st = r.status; resp = r.responsaveis; execs = r.execucoes || []; mural = r.mural || []; agentesInfo = r.agentes || {};
-    const ult = execs.length ? execs[execs.length - 1] : null;
-    $('upd').textContent = 'Atualizado ' + r.geradoEm + (ult ? '. Última mineração ' + String(ult[0]).slice(-5) + ' (' + ult[1] + ')' : '');
-    montaFiltros(); visaoGeral(); filtrar();
+  try {
+    R = await api('painel_resumo');
+    resp = R.responsaveis || []; agentesInfo = R.agentes || {}; mural = R.mural || [];
+    (R.fila || []).forEach(lead); (R.retornos_hoje || []).forEach(lead);
+    const ult = (R.execucoes || []).slice(-1)[0];
+    $('upd').textContent = 'Atualizado ' + R.geradoEm + (ult ? '. Última mineração ' + String(ult.quando).slice(-5) + ' (' + ult.agente + ')' : '');
+    montaFiltros(); visaoGeral(); await filtrar(true);
     let visto = 0; try { visto = +localStorage.getItem('bw_mural_visto') || 0; } catch (e) {}
     const novas = Math.max(0, mural.length - visto); $('muralBadge').textContent = novas; $('muralBadge').hidden = !novas;
     if (primeira) { let t = null; try { t = localStorage.getItem('bw_tab'); } catch (e) {} if (t && t !== 'geral') abrirAba(t); primeira = false; }
     else if (!$('t-equipe').hidden) equipe(); else if (!$('t-mural').hidden) renderMural();
     $('load').style.opacity = 0; setTimeout(() => $('load').hidden = true, 400);
-  }).withFailureHandler(e => { clearTimeout(timer); if (!silencioso) $('loadTxt').textContent = 'Não consegui carregar: ' + e.message; }).dados(K);
+  } catch (e) { $('loadTxt').textContent = 'Não consegui carregar: ' + e.message; $('load').hidden = false; }
 }
-// Presença ao vivo: a cada minuto busca só agentes/mural/execuções (leve); a base inteira recarrega sozinha a cada 15 min.
-function presenca() {
-  if (document.hidden) return;
-  google.script.run.withSuccessHandler(r => {
-    if (!r) return; agentesInfo = r.agentes || agentesInfo; execs = r.execucoes || execs;
-    const antes = mural.length; mural = r.mural || mural; agentes();
-    if (mural.length !== antes) { if (!$('t-mural').hidden) renderMural(); else { let v = 0; try { v = +localStorage.getItem('bw_mural_visto') || 0; } catch (e) {} const n = Math.max(0, mural.length - v); $('muralBadge').textContent = n; $('muralBadge').hidden = !n; } }
-  }).withFailureHandler(() => {}).presenca(K);
-}
-setInterval(presenca, 60000);
-setInterval(() => { if (!document.hidden && !$('drawer').classList.contains('on')) carregar(true); }, 15 * 60000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) presenca(); });
 
 function opts(sel, vals, keep) { const s = $(sel), cur = s.value; [...s.options].slice(keep).forEach(o => o.remove()); vals.forEach(v => s.append(el('option', {value: v}, v))); s.value = cur; }
 function montaFiltros() {
-  const uniq = f => [...new Set(D.map(f).flat().filter(Boolean))].sort();
-  opts('fPais', uniq(x => x.pais), 1); opts('fNicho', uniq(x => x.nicho), 1); opts('fOp', uniq(x => x.ops), 1);
-  opts('fSt', st, 1); opts('fResp', resp, 2);
-  ['eu', 'euM'].forEach(id => { const s = $(id); s.innerHTML = ''; resp.forEach(r => s.append(el('option', {value: r}, r))); });
+  const f = R.filtros || {}, so = a => (a || []).filter(Boolean).sort();
+  opts('fPais', so(f.paises), 1); opts('fNicho', so(f.nichos), 1); opts('fOp', so(f.oportunidades), 1);
+  opts('fSt', ST, 1); opts('fResp', resp, 2);
+  ['eu', 'euM'].forEach(id => { const s = $(id); const cur = s.value; s.innerHTML = ''; resp.forEach(r => s.append(el('option', {value: r}, r))); if (cur) s.value = cur; });
   try { const s = localStorage.getItem('bw_eu'); if (s && resp.includes(s)) { $('eu').value = s; $('euM').value = s; } } catch (e) {}
 }
 
 // ---------- visão geral ----------
 function visaoGeral() {
-  const h = new Date().getHours();
+  const h = new Date().getHours(), ps = R.por_status || {}, sg = R.sinais || {};
   $('saud').textContent = (h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite') + ', ' + eu();
-  const c = f => D.filter(f).length;
-  const deHoje = c(x => String(x.minerado_em).startsWith(hoje()));
-  const livresQ = D.filter(x => !x.responsavel && x.status === 'novo' && x.score >= 70);
-  const meus = c(x => x.responsavel === eu() && !['fechado', 'descartado'].includes(x.status));
+  const meus = (R.equipe || []).filter(e => e.pessoa === eu()).map(e => Object.entries(e.status).filter(([s]) => !['fechado', 'descartado'].includes(s)).reduce((a, [, n]) => a + n, 0))[0] || 0;
   const fr = $('frase'); fr.innerHTML = '';
-  fr.append(numEl(D.length), ' leads na base, ', numEl(deHoje), ' chegaram hoje. ',
-    el('b', {className: 'num hot'}, fmt(livresQ.length)), ' estão quentes e sem dono', meus ? ['; ', numEl(meus), ' estão com você.'] : '.');
+  fr.append(numEl(R.total), ' leads na base, ', numEl(R.hoje), ' chegaram hoje. ', el('b', {className: 'num hot'}, fmt(R.quentes_livres)), ' estão quentes e sem dono',
+    meus ? ['; ', numEl(meus), ' estão com você.'] : '.');
 
-  // fila: melhores livres com WhatsApp
+  const ret = $('retornos'), lr = R.retornos_hoje || [];
+  ret.hidden = !lr.length; const lista = $('retLista'); lista.innerHTML = '';
+  lr.forEach((x, i) => lista.append(linhaFila(x, i, 'Abrir', () => detalhe(x), (x.responsavel || '') + ' · retorno ' + dia(x.retorno_em))));
+
   const fila = $('fila'); fila.innerHTML = '';
-  const top = D.filter(x => !x.responsavel && x.status === 'novo' && x.whatsapp).sort((a, b) => b.score - a.score || (+b.avaliacoes || 0) - (+a.avaliacoes || 0)).slice(0, 7);
-  if (!top.length) fila.append(el('li', {className: 'empty', style: 'opacity:1'}, 'Nenhum lead livre com WhatsApp agora. A próxima mineração traz mais.'));
-  top.forEach((x, i) => {
-    const li = el('li', {style: `animation-delay:${120 + i * 70}ms`},
-      ring(x.score, 40),
-      el('div', {style: 'min-width:0;cursor:pointer', onclick: () => detalhe(x)}, el('div', {className: 'nm'}, x.nome),
-        el('div', {className: 'why'}, regiaoTxt(x) + ' — ' + (String(x.gancho || '').replace(x.nome + ': ', '') || x.categoria))),
-      el('button', {className: 'btn sm pri', onclick: () => { li.classList.add('peguei'); salvar([x], {responsavel: eu(), status: 'pegou'}, () => setTimeout(visaoGeral, 650)); }}, 'Pegar'));
+  if (!(R.fila || []).length) fila.append(el('li', {className: 'empty', style: 'opacity:1'}, 'Nenhum lead livre com WhatsApp agora. A próxima mineração traz mais.'));
+  (R.fila || []).forEach((x, i) => {
+    const li = linhaFila(x, i, 'Pegar', () => { li.classList.add('peguei'); salvar([x], {responsavel: eu(), status: 'pegou'}); }, regiaoTxt(x) + ' — ' + (String(x.gancho || '').replace(x.nome + ': ', '') || x.categoria));
     fila.append(li);
   });
 
-  // regiões
   const regs = $('regs'); regs.innerHTML = '';
-  const maxR = Math.max(1, ...['br', 'eu', 'na'].map(r => c(x => x.regiao === r)));
+  const pr = R.por_regiao || {}, maxR = Math.max(1, ...['br', 'eu', 'na'].map(r => (pr[r] || {}).total || 0));
   ['br', 'eu', 'na'].forEach((r, i) => {
-    const tot = c(x => x.regiao === r), hj = c(x => x.regiao === r && String(x.minerado_em).startsWith(hoje()));
-    const bar = el('i', {style: `background:${RC[r]}`});
+    const tot = (pr[r] || {}).total || 0, hj = (pr[r] || {}).hoje || 0, bar = el('i', {style: `background:${RC[r]}`});
     regs.append(el('div', {className: 'reg'}, el('div', {className: 'top'}, el('span', {}, el('span', {className: 'dot', style: `background:${RC[r]};margin-right:8px`}), RN[r]),
       el('span', {}, numEl(tot, 'span'), el('small', {}, '+' + fmt(hj) + ' hoje'))), el('div', {className: 'track'}, bar)));
     setTimeout(() => bar.style.width = (tot / maxR * 100) + '%', 150 + i * 120);
   });
-  // fluxo do funil
   const flow = $('flow'); flow.innerHTML = '';
-  [['Com alguém', x => x.status === 'pegou'], ['Contatados', x => x.status === 'contatado'], ['Conversando', x => ['respondeu', 'reunião', 'proposta'].includes(x.status)], ['Fechados', x => x.status === 'fechado']]
-    .forEach(([t, f]) => flow.append(el('div', {}, numEl(c(f), 'span'), el('small', {}, t))));
-
-  // faixa de números
+  [['Com alguém', ps.pegou], ['Contatados', ps.contatado], ['Conversando', (ps.respondeu || 0) + (ps['reunião'] || 0) + (ps.proposta || 0)], ['Fechados', ps.fechado]]
+    .forEach(([t, v]) => flow.append(el('div', {}, numEl(v, 'span'), el('small', {}, t))));
   const k = $('kpis'); k.innerHTML = '';
-  [['Sem site', c(x => x.tem_site === 'não')], ['Não anunciam', c(x => x.pixel_meta === 'não' && x.google_ads !== 'sim')], ['Já anunciam', c(x => x.pixel_meta === 'sim' || x.google_ads === 'sim')],
-   ['Sem chat ou IA', c(x => x.tem_site === 'sim' && x.chat_ia !== 'sim')], ['Com WhatsApp', c(x => x.whatsapp)], ['Com e-mail', c(x => x.email)], ['Via Atom', c(x => x.fonte === 'atom')]]
+  [['Sem site', sg.sem_site], ['Não anunciam', sg.nao_anunciam], ['Já anunciam', sg.ja_anunciam], ['Sem chat ou IA', sg.sem_chat],
+   ['Com WhatsApp', sg.com_whatsapp], ['Com e-mail', sg.com_email], ['Via Atom', (R.por_fonte || {}).atom]]
     .forEach(([t, v]) => k.append(el('div', {}, numEl(v, 'span'), el('small', {}, t))));
   graficos(); timeline(); agentes();
+}
+function linhaFila(x, i, rot, acao, sub) {
+  const li = el('li', {style: `animation-delay:${120 + i * 70}ms`}, ring(x.score, 40),
+    el('div', {style: 'min-width:0;cursor:pointer', onclick: () => detalhe(x)}, el('div', {className: 'nm'}, x.nome), el('div', {className: 'why'}, sub)),
+    el('button', {className: 'btn sm pri', onclick: acao}, rot));
+  return li;
 }
 function regiaoTxt(x) { const c = String(x.cidade || ''); return c.includes(',') ? c : [c, x.pais].filter(Boolean).join(', '); }
 function ring(score, size) {
@@ -480,48 +456,51 @@ function ring(score, size) {
 
 // ---------- gráficos ----------
 function mkChart(id, cfg) { if (charts[id]) charts[id].destroy(); charts[id] = new Chart($(id), cfg); }
-function topN(f, n) { const c = {}; D.forEach(x => [].concat(f(x)).filter(Boolean).forEach(v => c[v] = (c[v] || 0) + 1)); return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, n); }
 const base = () => ({responsive: true, maintainAspectRatio: false, animation: reduz ? false : {duration: 900, easing: 'easeOutQuart'},
   plugins: {legend: {display: false}, tooltip: {backgroundColor: '#E7ECF5', titleColor: '#0D1424', bodyColor: '#0D1424', padding: 10, cornerRadius: 8, displayColors: false}}});
+const legenda = () => Object.assign(base().plugins, {legend: {display: true, position: 'bottom', labels: {usePointStyle: true, pointStyle: 'circle', boxWidth: 8, padding: 16}}});
 function hbar(id, pares, cor) {
+  pares = pares || [];
   mkChart(id, {type: 'bar', data: {labels: pares.map(e => e[0]), datasets: [{data: pares.map(e => e[1]), backgroundColor: cor, borderRadius: 6, barThickness: 14}]},
     options: Object.assign(base(), {indexAxis: 'y', scales: {x: {grid: {color: '#1c2742'}, border: {display: false}, ticks: {maxTicksLimit: 4}}, y: {grid: {display: false}, border: {display: false}}}})});
 }
 function graficos() {
   Chart.defaults.color = '#8C97AF'; Chart.defaults.font.family = "'Instrument Sans', system-ui, sans-serif"; Chart.defaults.font.size = 12;
-  const dias = [...Array(14)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 13 + i); return d.toISOString().slice(0, 10); });
+  const dias = [...Array(14)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 13 + i); return d.toLocaleDateString('sv-SE'); });
+  const pd = R.por_dia || [];
   mkChart('cDia', {type: 'bar', data: {labels: dias.map(d => d.slice(8) + '/' + d.slice(5, 7)),
-    datasets: ['br', 'eu', 'na'].map(r => ({label: RN[r], backgroundColor: RC[r], borderRadius: 4, borderSkipped: false, barPercentage: .7, data: dias.map(d => D.filter(x => x.regiao === r && String(x.minerado_em).startsWith(d)).length)}))},
-    options: Object.assign(base(), {scales: {x: {stacked: true, grid: {display: false}, border: {display: false}}, y: {stacked: true, grid: {color: '#1c2742'}, border: {display: false}, ticks: {maxTicksLimit: 5}}},
-      plugins: Object.assign(base().plugins, {legend: {display: true, position: 'bottom', labels: {usePointStyle: true, pointStyle: 'circle', boxWidth: 8, padding: 16}}})})});
-  const fo = ['jarvis', 'atom'].map(f => [f, D.filter(x => x.fonte === f).length]);
-  mkChart('cFonte', {type: 'doughnut', data: {labels: ['Jarvis', 'Atom'], datasets: [{data: fo.map(e => e[1]), backgroundColor: [FC.jarvis, FC.atom], borderWidth: 0, spacing: 3, borderRadius: 6}]},
-    options: Object.assign(base(), {cutout: '72%', plugins: Object.assign(base().plugins, {legend: {display: true, position: 'bottom', labels: {usePointStyle: true, pointStyle: 'circle', boxWidth: 8, padding: 16}}})})});
-  hbar('cOp', topN(x => x.ops, 7), '#93C5FD');
-  hbar('cNicho', topN(x => x.nicho, 8), '#A5B4FC');
-  hbar('cPais', topN(x => x.pais, 8), '#5EEAD4');
-  const faixas = [[0, 29], [30, 49], [50, 69], [70, 84], [85, 100]];
-  mkChart('cScore', {type: 'bar', data: {labels: faixas.map(f => f[0] + '–' + f[1]), datasets: [{data: faixas.map(f => D.filter(x => x.score >= f[0] && x.score <= f[1]).length),
+    datasets: ['br', 'eu', 'na'].map(r => ({label: RN[r], backgroundColor: RC[r], borderRadius: 4, borderSkipped: false, barPercentage: .7,
+      data: dias.map(d => (pd.find(x => x.dia === d && x.regiao === r) || {}).n || 0)}))},
+    options: Object.assign(base(), {scales: {x: {stacked: true, grid: {display: false}, border: {display: false}}, y: {stacked: true, grid: {color: '#1c2742'}, border: {display: false}, ticks: {maxTicksLimit: 5}}}, plugins: legenda()})});
+  const pf = R.por_fonte || {};
+  mkChart('cFonte', {type: 'doughnut', data: {labels: ['Jarvis', 'Atom'], datasets: [{data: [pf.jarvis || 0, pf.atom || 0], backgroundColor: [FC.jarvis, FC.atom], borderWidth: 0, spacing: 3, borderRadius: 6}]},
+    options: Object.assign(base(), {cutout: '72%', plugins: legenda()})});
+  hbar('cOp', R.oportunidades, '#93C5FD'); hbar('cNicho', R.nichos, '#A5B4FC'); hbar('cPais', R.paises, '#5EEAD4');
+  mkChart('cScore', {type: 'bar', data: {labels: ['0–29', '30–49', '50–69', '70–84', '85–100'], datasets: [{data: R.faixas_score || [],
     backgroundColor: ['#3A4766', '#55627F', '#FBBF24', '#FB923C', '#FB7185'], borderRadius: 6}]},
     options: Object.assign(base(), {scales: {x: {grid: {display: false}, border: {display: false}}, y: {grid: {color: '#1c2742'}, border: {display: false}, ticks: {maxTicksLimit: 4}}}})});
 }
 function timeline() {
-  const box = $('execs'); box.innerHTML = '';
-  if (!execs.length) { box.append(el('p', {className: 'mut'}, 'As rodadas de mineração aparecem aqui assim que a primeira terminar.')); return; }
-  execs.slice().reverse().slice(0, 20).forEach(e => box.append(el('div', {},
-    el('b', {style: `color:${FC[e[1]] || 'var(--tx)'}`}, e[1] === 'atom' ? 'Atom' : 'Jarvis'), el('span', {className: 'q'}, String(e[0]).slice(5) + (e[2] ? ', ' + e[2] + ' min' : '')),
-    el('span', {}), el('span', {}, `Brasil +${e[4] || 0}, Europa +${e[5] || 0}, Am. do Norte +${e[6] || 0}` + (e[10] ? '. ' + e[10] : '')))));
+  const box = $('execs'); box.innerHTML = ''; const ex = R.execucoes || [];
+  if (!ex.length) { box.append(el('p', {className: 'mut'}, 'As rodadas de mineração aparecem aqui assim que a primeira terminar.')); return; }
+  ex.slice().reverse().slice(0, 20).forEach(e => box.append(el('div', {},
+    el('b', {style: `color:${FC[e.agente] || 'var(--tx)'}`}, e.agente === 'atom' ? 'Atom' : 'Jarvis'), el('span', {className: 'q'}, String(e.quando).slice(5) + (e.duracao_min ? ', ' + e.duracao_min + ' min' : '')),
+    el('span', {}), el('span', {}, `Brasil +${e.br || 0}, Europa +${e.eu || 0}, Am. do Norte +${e.na || 0}` + (e.obs ? '. ' + e.obs : '')))));
 }
 
-// ---------- leads ----------
-function filtrar() {
-  const q = $('q').value.toLowerCase().trim(), r = $('fReg').value, p = $('fPais').value, n = $('fNicho').value, o = $('fOp').value, fo = $('fFonte').value,
-        s = $('fSt').value, rp = $('fResp').value, sc = +$('fSc').value || 0, wa = $('fWa').checked, em = $('fEm').checked, lv = $('fLivre').checked;
-  F = D.filter(x => (!r || x.regiao === r) && (!p || x.pais === p) && (!n || x.nicho === n) && (!o || x.ops.includes(o)) && (!fo || x.fonte === fo) &&
-    (!s || x.status === s) && (!rp || (rp === '-' ? !x.responsavel : x.responsavel === rp)) && x.score >= sc && (!lv || (!x.responsavel && x.status === 'novo')) &&
-    (!wa || x.whatsapp) && (!em || x.email) && (!q || [x.nome, x.cidade, x.nicho, x.categoria, x.gancho].join(' ').toLowerCase().includes(q)));
-  F.sort((a, b) => { const va = a[ord.k], vb = b[ord.k]; return (typeof va === 'number' ? va - vb : String(va).localeCompare(String(vb))) * ord.d; });
-  pag = 0; ativos(); render();
+// ---------- leads (filtro e paginação no banco) ----------
+function filtros() {
+  return {q: $('q').value.trim(), regiao: $('fReg').value, pais: $('fPais').value, nicho: $('fNicho').value, oportunidade: $('fOp').value, fonte: $('fFonte').value,
+    status: $('fSt').value, responsavel: $('fResp').value, score_min: +$('fSc').value || 0, whatsapp: $('fWa').checked, email: $('fEm').checked, livres: $('fLivre').checked};
+}
+async function filtrar(manterPag) {
+  if (!manterPag) pag = 0;
+  const id = (filtrar.n = (filtrar.n || 0) + 1);
+  try {
+    const r = await api('painel_leads', {filtros: filtros(), limite: POR, offset: pag * POR, ordem: ord.k, dir: ord.d});
+    if (id !== filtrar.n) return;
+    F = r.leads.map(lead); total = r.total; ativos(); render();
+  } catch (e) { toast('Não carregou os leads: ' + e.message); }
 }
 function ativos() {
   const box = $('ativos'); box.innerHTML = '';
@@ -531,12 +510,11 @@ function ativos() {
   [['fWa', 'Com WhatsApp'], ['fEm', 'Com e-mail'], ['fLivre', 'Só livres']].forEach(([id, t]) => { if ($(id).checked) box.append(tag(t, () => { $(id).checked = false; filtrar(); })); });
   if ($('q').value) box.append(tag('Busca: ' + $('q').value, () => { $('q').value = ''; filtrar(); }));
   if (box.children.length > 1) box.append(el('button', {className: 'btn sm', onclick: limpar}, 'Limpar filtros'));
-  box.append(el('span', {className: 'cont'}, fmt(F.length) + (F.length === 1 ? ' lead' : ' leads')));
+  box.append(el('span', {className: 'cont'}, fmt(total) + (total === 1 ? ' lead' : ' leads')));
 }
 function tag(t, rm) { return el('span', {className: 'tag'}, t, el('button', {onclick: rm, 'aria-label': 'Remover filtro ' + t}, '×')); }
 function limpar() { ['fPais', 'fNicho', 'fOp', 'fSt', 'fResp', 'fFonte', 'q'].forEach(i => $(i).value = ''); segReg(''); $('fSc').value = 0; $('fScV').textContent = 0; ['fWa', 'fEm', 'fLivre'].forEach(i => $(i).checked = false); filtrar(); }
 function segReg(v) { $('fReg').value = v; document.querySelectorAll('#segReg button').forEach(b => b.classList.toggle('on', b.dataset.r === v)); }
-
 function flag(lbl, v) { return el('span', {className: v === 'sim' ? 'v' : v === 'não' ? 'x' : ''}, (v === 'sim' ? '✓ ' : v === 'não' ? '✕ ' : '– ') + lbl); }
 function contatos(x) {
   const c = el('div', {className: 'acts'});
@@ -546,42 +524,42 @@ function contatos(x) {
   return c;
 }
 function selStatus(x) {
-  const sel = el('select', {onclick: ev => ev.stopPropagation(), 'aria-label': 'Status'}); st.forEach(s => sel.append(el('option', {value: s}, s))); sel.value = x.status;
+  const sel = el('select', {onclick: ev => ev.stopPropagation(), 'aria-label': 'Status'}); ST.forEach(s => sel.append(el('option', {value: s}, s))); sel.value = x.status;
   sel.onchange = () => salvar([x], {status: sel.value, responsavel: x.responsavel || eu()});
   return sel;
 }
 function render() {
   const tb = $('tb'); tb.innerHTML = '';
   if (!F.length) tb.append(el('tr', {}, el('td', {colSpan: 7, className: 'empty', style: 'text-align:center'}, 'Nenhum lead com esses filtros. Tire algum filtro para ver mais.')));
-  F.slice(pag * POR, pag * POR + POR).forEach(x => {
-    tb.append(el('tr', {onclick: () => detalhe(x)},
-      el('td', {}, ring(x.score, 38)),
-      el('td', {}, el('div', {className: 'nm'}, x.nome), el('div', {className: 'mut'}, x.categoria || x.nicho),
-        el('div', {className: 'mut', style: 'margin-top:2px'}, el('span', {className: 'dot', style: `background:${RC[x.regiao] || 'var(--dim)'};margin-right:6px`}), regiaoTxt(x),
-          x.nota ? `, ${x.nota}★ (${x.avaliacoes})` : ''),
-        el('div', {className: 'src', style: `color:${FC[x.fonte] || 'var(--mut)'};margin-top:4px`}, x.fonte === 'atom' ? 'via Atom' : 'via Jarvis')),
-      el('td', {}, el('div', {className: 'g'}, String(x.gancho || (x.score ? '' : 'O Jarvis vai diagnosticar na próxima rodada.')).replace(x.nome + ': ', '')), el('div', {}, x.ops.map(o => el('span', {className: 'chip'}, o)))),
-      el('td', {className: 'flags'}, x.tem_site === 'não' ? [flag('Site', 'não'), el('br'), el('span', {}, 'sem site, sem como medir anúncio')] :
-        [flag('Site', x.tem_site), flag('Pixel Meta', x.pixel_meta), el('br'), flag('Google Ads', x.google_ads), flag('Chat/IA', x.chat_ia), el('br'), flag('Agendamento', x.agendamento)]),
-      el('td', {}, contatos(x), el('div', {className: 'mut', style: 'margin-top:6px'}, x.telefone)),
-      el('td', {}, selStatus(x), el('div', {className: 'mut', style: 'margin-top:6px'}, x.responsavel || 'livre')),
-      el('td', {className: 'mut'}, String(x.minerado_em || '').slice(8, 10) + '/' + String(x.minerado_em || '').slice(5, 7))));
-  });
-  const tot = Math.max(1, Math.ceil(F.length / POR));
-  $('pg').textContent = `Página ${pag + 1} de ${tot}`; $('ant').disabled = pag === 0; $('prox').disabled = pag >= tot - 1;
+  F.forEach(x => tb.append(el('tr', {onclick: () => detalhe(x)},
+    el('td', {}, ring(x.score, 38)),
+    el('td', {}, el('div', {className: 'nm'}, x.nome), el('div', {className: 'mut'}, x.categoria || x.nicho),
+      el('div', {className: 'mut', style: 'margin-top:2px'}, el('span', {className: 'dot', style: `background:${RC[x.regiao] || 'var(--dim)'};margin-right:6px`}), regiaoTxt(x), x.nota ? `, ${x.nota}★ (${x.avaliacoes})` : ''),
+      el('div', {className: 'src', style: `color:${FC[x.fonte] || 'var(--mut)'};margin-top:4px`}, x.fonte === 'atom' ? 'via Atom' : 'via Jarvis')),
+    el('td', {}, el('div', {className: 'g'}, String(x.gancho || (x.score ? '' : 'O Jarvis vai diagnosticar na próxima rodada.')).replace(x.nome + ': ', '')), el('div', {}, x.ops.map(o => el('span', {className: 'chip'}, o)))),
+    el('td', {className: 'flags'}, x.tem_site === 'não' ? [flag('Site', 'não'), el('br'), el('span', {}, 'sem site, sem como medir anúncio')] :
+      [flag('Site', x.tem_site), flag('Pixel Meta', x.pixel_meta), el('br'), flag('Google Ads', x.google_ads), flag('Chat/IA', x.chat_ia), el('br'), flag('Agendamento', x.agendamento)]),
+    el('td', {}, contatos(x), el('div', {className: 'mut', style: 'margin-top:6px'}, x.telefone)),
+    el('td', {}, selStatus(x), el('div', {className: 'mut', style: 'margin-top:6px'}, x.responsavel || 'livre'), x.retorno_em ? el('div', {className: 'mut'}, 'retorno ' + dia(x.retorno_em)) : null),
+    el('td', {className: 'mut'}, dia(x.minerado_em)))));
+  const tot = Math.max(1, Math.ceil(total / POR));
+  $('pg').textContent = `Página ${pag + 1} de ${fmt(tot)}`; $('ant').disabled = pag === 0; $('prox').disabled = pag >= tot - 1;
 }
 
 function detalhe(x) {
   const d = $('det'); d.innerHTML = '';
   const obs = el('textarea', {rows: 4, style: 'width:100%', value: x.obs || '', placeholder: 'O que foi falado e qual o próximo passo'});
+  const ret = el('input', {type: 'date', value: x.retorno_em ? String(x.retorno_em).slice(0, 10) : '', 'aria-label': 'Retornar em'});
   const campos = [['Oportunidades', x.ops.join(', ') || '—'], ['Categoria', x.categoria || x.nicho], ['Local', regiaoTxt(x)], ['Google', x.nota ? `${x.nota}★, ${x.avaliacoes} avaliações` : '—'],
     ['Telefone', x.telefone || '—'], ['E-mail', x.email || '—'], ['Site', x.site || '—'], ['Pixel Meta', x.pixel_meta || '—'], ['Google Ads', x.google_ads || '—'],
-    ['Chat/IA', x.chat_ia || '—'], ['Agendamento', x.agendamento || '—'], ['Fonte', x.fonte === 'atom' ? 'Atom' : 'Jarvis'], ['Entrou em', x.minerado_em], ['Responsável', x.responsavel || 'livre']];
+    ['Chat/IA', x.chat_ia || '—'], ['Agendamento', x.agendamento || '—'], ['Fonte', x.fonte === 'atom' ? 'Atom' : 'Jarvis'], ['Entrou em', String(x.minerado_em || '').slice(0, 16).replace('T', ' ')], ['Responsável', x.responsavel || 'livre']];
   d.append(el('div', {style: 'display:flex;gap:14px;align-items:center;margin-bottom:10px'}, ring(x.score, 54), el('h2', {}, x.nome)),
     el('p', {className: 'g', style: 'max-width:none;margin:0 0 14px'}, String(x.gancho || '').replace(x.nome + ': ', '')), contatos(x),
     el('dl', {className: 'dl'}, campos.map(([a, b]) => [el('dt', {}, a), el('dd', {}, b)])),
-    el('div', {style: 'display:flex;gap:8px;margin-bottom:12px'}, selStatus(x),
+    el('div', {style: 'display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap'}, selStatus(x),
       el('button', {className: 'btn pri', onclick: () => salvar([x], {responsavel: eu(), status: x.status === 'novo' ? 'pegou' : x.status})}, x.responsavel === eu() ? 'Está com você' : 'Pegar para mim')),
+    el('label', {className: 'mut', style: 'display:flex;gap:10px;align-items:center;margin-bottom:12px'}, 'Retornar em', ret,
+      el('button', {className: 'btn sm', onclick: () => salvar([x], {retorno_em: ret.value, responsavel: x.responsavel || eu()})}, 'Salvar retorno')),
     obs, el('button', {className: 'btn', style: 'margin:8px 0 22px', onclick: () => salvar([x], {obs: obs.value, responsavel: x.responsavel || eu()})}, 'Salvar anotação'),
     el('h3', {style: 'font:700 15px var(--f-disp);margin:0 0 8px'}, 'Histórico'), el('div', {className: 'hist'}, x.historico || 'Nada registrado ainda.'));
   $('drawer').classList.add('on'); $('veu').classList.add('on'); $('fecha').focus();
@@ -593,23 +571,21 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') fechaGaveta(
 // ---------- equipe ----------
 function equipe() {
   const box = $('equipe'); box.innerHTML = '';
-  const pessoas = [...new Set(resp.concat(D.map(x => x.responsavel).filter(Boolean)))];
+  const eq = R.equipe || [], pessoas = [...new Set(resp.concat(eq.map(e => e.pessoa)))];
   pessoas.forEach(p => {
-    const meus = D.filter(x => x.responsavel === p), c = s => meus.filter(x => x.status === s).length;
-    const contat = meus.filter(x => !['novo', 'pegou'].includes(x.status)).length, respo = meus.filter(x => QUENTE.includes(x.status)).length;
-    const taxa = contat ? Math.round(respo / contat * 100) : 0, m = el('i');
-    box.append(el('div', {className: 'panel pessoa'}, el('h2', {}, p), el('div', {className: 'big'}, numEl(meus.length, 'span'), el('span', {className: 'mut'}, 'leads com ' + (p === eu() ? 'você' : p))),
-      st.filter(s => s !== 'novo').map(s => el('div', {className: 'lin'}, el('span', {}, s), el('b', {className: 'num'}, c(s)))),
+    const s = (eq.find(e => e.pessoa === p) || {}).status || {}, c = k => s[k] || 0, tot = Object.values(s).reduce((a, b) => a + b, 0);
+    const contat = tot - c('pegou') - c('novo'), respo = QUENTE.reduce((a, k) => a + c(k), 0), taxa = contat ? Math.round(respo / contat * 100) : 0, m = el('i');
+    box.append(el('div', {className: 'panel pessoa'}, el('h2', {}, p), el('div', {className: 'big'}, numEl(tot, 'span'), el('span', {className: 'mut'}, 'leads com ' + (p === eu() ? 'você' : p))),
+      ST.filter(k => k !== 'novo').map(k => el('div', {className: 'lin'}, el('span', {}, k), el('b', {className: 'num'}, c(k)))),
       el('div', {className: 'meter'}, m), el('div', {className: 'mut'}, contat ? `${taxa}% responderam (${respo} de ${contat})` : 'Ainda sem contatos registrados')));
     setTimeout(() => m.style.width = taxa + '%', 200);
   });
-  const dias = [...Array(14)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 13 + i); return d.toISOString().slice(0, 10); });
-  const cores = ['#93C5FD', '#F9A8D4', '#34D399', '#FBBF24'];
+  const dias = [...Array(14)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 13 + i); return d.toLocaleDateString('sv-SE'); });
+  const at = R.atividade || [], cores = ['#93C5FD', '#F9A8D4', '#34D399', '#FBBF24'];
   mkChart('cAtiv', {type: 'line', data: {labels: dias.map(d => d.slice(8) + '/' + d.slice(5, 7)), datasets: pessoas.map((p, i) => ({label: p, tension: .35, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 5,
-    borderColor: cores[i % 4], data: dias.map(d => D.filter(x => x.responsavel === p && String(x.atualizado_em).startsWith(d) && x.status !== 'novo').length)}))},
-    options: Object.assign(base(), {interaction: {mode: 'index', intersect: false}, scales: {x: {grid: {display: false}, border: {display: false}}, y: {grid: {color: '#1c2742'}, border: {display: false}, ticks: {maxTicksLimit: 4}, beginAtZero: true}},
-      plugins: Object.assign(base().plugins, {legend: {display: true, position: 'bottom', labels: {usePointStyle: true, pointStyle: 'circle', boxWidth: 8, padding: 16}}})})});
-  const regs = ['br', 'eu', 'na'], tx = r => { const a = D.filter(x => x.regiao === r && !['novo', 'pegou'].includes(x.status)); const b = a.filter(x => QUENTE.includes(x.status)); return a.length ? Math.round(b.length / a.length * 100) : 0; };
+    borderColor: cores[i % 4], data: dias.map(d => (at.find(x => x.dia === d && x.pessoa === p) || {}).n || 0)}))},
+    options: Object.assign(base(), {interaction: {mode: 'index', intersect: false}, scales: {x: {grid: {display: false}, border: {display: false}}, y: {grid: {color: '#1c2742'}, border: {display: false}, ticks: {maxTicksLimit: 4}, beginAtZero: true}}, plugins: legenda()})});
+  const rr = R.resposta_regiao || {}, regs = ['br', 'eu', 'na'], tx = r => { const [a, b] = rr[r] || [0, 0]; return a ? Math.round(b / a * 100) : 0; };
   mkChart('cResp', {type: 'bar', data: {labels: regs.map(r => RN[r]), datasets: [{data: regs.map(tx), backgroundColor: regs.map(r => RC[r]), borderRadius: 6, barThickness: 26}]},
     options: Object.assign(base(), {scales: {x: {grid: {display: false}, border: {display: false}}, y: {max: 100, grid: {color: '#1c2742'}, border: {display: false}, ticks: {callback: v => v + '%', maxTicksLimit: 5}}}})});
 }
@@ -619,57 +595,66 @@ function renderMural(nova) {
   const box = $('mural'); box.innerHTML = '';
   if (!mural.length) { box.append(el('p', {className: 'mut'}, 'Ainda não há mensagens. Escreva a primeira ao lado.')); return; }
   mural.slice().reverse().forEach((m, i) => {
-    const de = String(m[1] || ''), cor = FC[de] || '#93C5FD';
+    const de = String(m.de || ''), cor = FC[de] || '#93C5FD';
     box.append(el('div', {className: 'msg' + (nova && i === 0 ? ' new' : '')},
       el('div', {className: 'av', style: `background:${cor}`}, de.slice(0, 1).toUpperCase()),
-      el('div', {}, el('div', {className: 'meta'}, el('b', {}, de === 'jarvis' ? 'Jarvis' : de === 'atom' ? 'Atom' : de), ' para ' + (m[2] === 'todos' ? 'todos' : m[2]) + ', ' + String(m[0]).slice(5) + (m[3] ? '. ' + m[3] : '')),
-        el('div', {className: 'bubble'}, m[4]))));
+      el('div', {}, el('div', {className: 'meta'}, el('b', {}, de === 'jarvis' ? 'Jarvis' : de === 'atom' ? 'Atom' : de), ' para ' + m.para + ', ' + String(m.quando).slice(5) + (m.assunto ? '. ' + m.assunto : '')),
+        el('div', {className: 'bubble'}, m.mensagem))));
   });
 }
-$('mEnv').onclick = () => {
+$('mEnv').onclick = async () => {
   const msg = {de: eu(), para: $('mPara').value, assunto: $('mAss').value, mensagem: $('mTxt').value};
   if (!msg.mensagem.trim()) return toast('Escreva a mensagem antes de publicar');
   $('mEnv').disabled = true;
-  google.script.run.withSuccessHandler(() => {
-    const d = new Date(), p = n => String(n).padStart(2, '0');
-    mural.push([`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`, msg.de, msg.para, msg.assunto, msg.mensagem]);
+  try {
+    await api('mural_postar', msg);
+    mural.push({quando: new Date().toLocaleString('sv-SE').slice(0, 16), ...msg});
     try { localStorage.setItem('bw_mural_visto', String(mural.length)); } catch (e) {}
-    $('mTxt').value = ''; $('mAss').value = ''; $('mEnv').disabled = false; renderMural(true); toast('Publicado no mural');
-  }).withFailureHandler(e => { $('mEnv').disabled = false; toast('Não publicou: ' + e.message); }).muralPainel(K, msg);
+    $('mTxt').value = ''; $('mAss').value = ''; renderMural(true); toast('Publicado no mural');
+  } catch (e) { toast('Não publicou: ' + e.message); }
+  $('mEnv').disabled = false;
 };
 
 // ---------- ações ----------
-function salvar(lista, mud, depois) {
-  lista.forEach(x => Object.assign(x, mud, {atualizado_em: new Date().toISOString().slice(0, 16).replace('T', ' ')}));
-  google.script.run.withSuccessHandler(n => {
-    toast(mud.status === 'pegou' && n > 1 ? `${n} leads agora estão com ${mud.responsavel}` : mud.status === 'pegou' ? 'Lead com ' + mud.responsavel : 'Salvo');
-    filtrar(); if (depois) depois(); else if (!$('t-geral').hidden) visaoGeral();
+async function salvar(lista, mud) {
+  try {
+    const r = await api('atualiza', Object.assign({chaves: lista.map(x => x.chave), quem: eu()}, mud));
+    lista.forEach(x => Object.assign(x, mud));
+    const n = r.atualizados;
+    toast(mud.status === 'pegou' && n > 1 ? `${n} leads agora estão com ${mud.responsavel}` : mud.status === 'pegou' ? 'Lead com ' + mud.responsavel : mud.retorno_em !== undefined ? 'Retorno salvo' : 'Salvo');
     if ($('drawer').classList.contains('on')) detalhe(lista[0]);
-  }).withFailureHandler(e => toast('Não salvou: ' + e.message)).atualiza(K, lista.map(x => x.chave), mud);
+    carregar(true);
+  } catch (e) { toast('Não salvou: ' + e.message); }
 }
-$('pegar').onclick = () => {
-  const livres = F.filter(x => !x.responsavel && x.status === 'novo').sort((a, b) => b.score - a.score).slice(0, 25);
-  if (!livres.length) return toast('Nenhum lead livre com esses filtros');
-  salvar(livres, {responsavel: eu(), status: 'pegou'}); $('fResp').value = eu(); $('fSt').value = 'pegou'; $('fLivre').checked = false;
+$('pegar').onclick = async () => {
+  try {
+    const f = Object.assign(filtros(), {livres: true});
+    const r = await api('painel_leads', {filtros: f, limite: 25, offset: 0, ordem: 'score', dir: 'desc'});
+    if (!r.leads.length) return toast('Nenhum lead livre com esses filtros');
+    await salvar(r.leads, {responsavel: eu(), status: 'pegou'});
+    $('fResp').value = eu(); $('fSt').value = 'pegou'; $('fLivre').checked = false; filtrar();
+  } catch (e) { toast('Não pegou: ' + e.message); }
 };
 $('cfgNomes').onclick = () => {
   const box = $('det'); box.innerHTML = '';
   const inp = el('input', {value: resp.join(', '), style: 'width:100%;margin:12px 0'});
   box.append(el('h2', {}, 'Nomes da equipe'), el('p', {className: 'mut'}, 'Separe por vírgula. Ex.: Matheus, Fábio'), inp,
-    el('button', {className: 'btn pri', onclick: () => google.script.run.withSuccessHandler(l => { resp = l; montaFiltros(); visaoGeral(); toast('Equipe salva'); fechaGaveta(); }).salvaResponsaveis(K, inp.value)}, 'Salvar nomes'));
+    el('button', {className: 'btn pri', onclick: async () => { try { const r = await api('painel_equipe', {nomes: inp.value.split(',').map(s => s.trim()).filter(Boolean).join(',')});
+      resp = r.responsaveis; montaFiltros(); visaoGeral(); toast('Equipe salva'); fechaGaveta(); } catch (e) { toast('Não salvou: ' + e.message); } }}, 'Salvar nomes'));
   $('drawer').classList.add('on'); $('veu').classList.add('on');
 };
 function setEu(v) { $('eu').value = v; $('euM').value = v; try { localStorage.setItem('bw_eu', v); } catch (e) {} visaoGeral(); }
 $('eu').onchange = () => setEu($('eu').value); $('euM').onchange = () => setEu($('euM').value);
-$('recarregar').onclick = carregar; $('recarregarM').onclick = carregar;
-$('ant').onclick = () => { pag--; render(); scrollTo({top: 0}); }; $('prox').onclick = () => { pag++; render(); scrollTo({top: 0}); };
+$('recarregar').onclick = () => carregar(); $('recarregarM').onclick = () => carregar();
+$('ant').onclick = () => { pag--; filtrar(true); scrollTo({top: 0}); }; $('prox').onclick = () => { pag++; filtrar(true); scrollTo({top: 0}); };
 document.querySelectorAll('#segReg button').forEach(b => b.onclick = () => { segReg(b.dataset.r); filtrar(); });
 $('btnMais').onclick = () => { const m = $('mais'); m.hidden = !m.hidden; $('btnMais').setAttribute('aria-expanded', String(!m.hidden)); };
 $('fSc').oninput = () => { $('fScV').textContent = $('fSc').value; };
-let tq; $('q').addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(filtrar, 180); });
-['fPais', 'fNicho', 'fOp', 'fFonte', 'fSt', 'fResp', 'fSc', 'fWa', 'fEm', 'fLivre'].forEach(i => $(i).addEventListener('change', filtrar));
-document.querySelectorAll('th[data-s]').forEach(th => th.onclick = () => { const k = th.dataset.s; ord = {k, d: ord.k === k ? -ord.d : (k === 'score' || k === 'minerado_em' ? -1 : 1)}; filtrar(); });
-// ---------- agentes (presença + contagem até a próxima rodada) ----------
+let tq; $('q').addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(() => filtrar(), 300); });
+['fPais', 'fNicho', 'fOp', 'fFonte', 'fSt', 'fResp', 'fSc', 'fWa', 'fEm', 'fLivre'].forEach(i => $(i).addEventListener('change', () => filtrar()));
+document.querySelectorAll('th[data-s]').forEach(th => th.onclick = () => { const k = th.dataset.s; ord = {k, d: ord.k === k ? (ord.d === 'desc' ? 'asc' : 'desc') : (k === 'score' || k === 'minerado_em' ? 'desc' : 'asc')}; filtrar(); });
+
+// ---------- agentes ----------
 const parse = t => { const m = String(t || '').match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) : null; };
 function proxJarvis(a) { const n = new Date(a); n.setMinutes(17, 0, 0); if (n.getHours() % 2 === 0) n.setHours(n.getHours() + 1); if (n <= a) n.setHours(n.getHours() + 2); return n; }
 function relativo(d, a) { const m = Math.round((a - d) / 60000); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `há ${Math.floor(m / 1440)} dia(s)`; }
@@ -679,18 +664,30 @@ function agentes() {
   [['jarvis', 'Jarvis'], ['atom', 'Atom']].forEach(([id, nome]) => {
     const inf = agentesInfo[id] || {}, visto = parse(inf.visto), rod = parse(inf.ultima_rodada);
     const online = visto && (a - visto) < 150 * 60000;
-    let prox = id === 'jarvis' ? proxJarvis(a) : (rod ? new Date(+rod + 2 * 3600000) : null);
+    const prox = id === 'jarvis' ? proxJarvis(a) : (rod ? new Date(+rod + 2 * 3600000) : null);
     const cd = prox && prox > a ? el('b', {className: 'num'}, dur(Math.round((prox - a) / 1000)))
       : el('span', {}, id === 'atom' && !rod ? 'aguardando a 1ª rodada' : 'rodando agora ou atrasada');
-    box.append(el('div', {className: 'ag'},
-      el('div', {className: 'av', style: `background:${FC[id]}`}, nome[0]),
+    box.append(el('div', {className: 'ag'}, el('div', {className: 'av', style: `background:${FC[id]}`}, nome[0]),
       el('div', {className: 'who'}, nome, online ? el('span', {className: 'pulse-on', title: 'online'}) : null),
       el('div', {className: 'seen'}, el('span', {className: 'st ' + (online ? 'on' : 'off')}, online ? 'Online' : visto ? 'Offline' : 'Ainda não conectou'), visto ? ', visto ' + relativo(visto, a) : ''),
       el('div', {className: 'cd'}, el('span', {}, 'Próxima rodada'), cd)));
   });
 }
 setInterval(agentes, 1000);
+setInterval(() => { if (!document.hidden) carregar(true); }, 5 * 60000);   // atualiza sozinho a cada 5 min
+// presença ao vivo: a cada 30 s busca só agentes/mural/execuções
+async function presenca() {
+  if (document.hidden) return;
+  try {
+    const r = await api('painel_presenca'); agentesInfo = r.agentes || agentesInfo; const antes = mural.length; mural = r.mural || mural;
+    if (R) R.execucoes = r.execucoes || R.execucoes; agentes();
+    if (mural.length !== antes) { if (!$('t-mural').hidden) renderMural(); else { let v = 0; try { v = +localStorage.getItem('bw_mural_visto') || 0; } catch (e) {} const n = Math.max(0, mural.length - v); $('muralBadge').textContent = n; $('muralBadge').hidden = !n; } }
+  } catch (e) {}
+}
+setInterval(presenca, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) presenca(); });
 carregar();
+
 </script>
 </body>
 </html>
