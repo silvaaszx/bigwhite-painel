@@ -8,8 +8,8 @@ const API = "https://script.google.com/macros/s/AKfycbwl647_dX6xj0ezAy0JGIJ1MSUe
 const K = (() => { const h = new URLSearchParams(location.hash.slice(1)).get('k');
   try { if (h) localStorage.setItem('bw_k', h); return h || localStorage.getItem('bw_k') || ''; } catch (e) { return h || ''; } })();
 async function bwCall(nome, args) {
-  if (nome === 'dados') {
-    const r = await fetch(API + '?api=dados&k=' + encodeURIComponent(args[0]), {credentials: 'omit', redirect: 'follow'});
+  if (nome === 'dados' || nome === 'presenca') {
+    const r = await fetch(API + '?api=' + nome + '&k=' + encodeURIComponent(args[0]), {credentials: 'omit', redirect: 'follow'});
     const j = await r.json(); if (j.ok === false) throw new Error(j.erro === 'token' ? 'Chave inválida. Use o link completo (#k=...).' : j.erro); return j;
   }
   const r = await fetch(API, {method: 'POST', credentials: 'omit', redirect: 'follow', body: JSON.stringify({token: args[0], acao: 'painel_' + nome, args: args.slice(1)})});
@@ -378,8 +378,8 @@ function abrirAba(t) {
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => abrirAba(b.dataset.t));
 
 // ---------- dados ----------
-function carregar() {
-  $('load').hidden = false; $('load').style.opacity = 1;
+function carregar(silencioso) {
+  if (!silencioso) { $('load').hidden = false; $('load').style.opacity = 1; }
   const timer = setTimeout(() => { $('loadTxt').textContent = 'A base está grande, falta pouco'; }, 15000);
   google.script.run.withSuccessHandler(r => {
     clearTimeout(timer);
@@ -394,8 +394,20 @@ function carregar() {
     if (primeira) { let t = null; try { t = localStorage.getItem('bw_tab'); } catch (e) {} if (t && t !== 'geral') abrirAba(t); primeira = false; }
     else if (!$('t-equipe').hidden) equipe(); else if (!$('t-mural').hidden) renderMural();
     $('load').style.opacity = 0; setTimeout(() => $('load').hidden = true, 400);
-  }).withFailureHandler(e => { clearTimeout(timer); $('loadTxt').textContent = 'Não consegui carregar: ' + e.message; }).dados(K);
+  }).withFailureHandler(e => { clearTimeout(timer); if (!silencioso) $('loadTxt').textContent = 'Não consegui carregar: ' + e.message; }).dados(K);
 }
+// Presença ao vivo: a cada minuto busca só agentes/mural/execuções (leve); a base inteira recarrega sozinha a cada 15 min.
+function presenca() {
+  if (document.hidden) return;
+  google.script.run.withSuccessHandler(r => {
+    if (!r) return; agentesInfo = r.agentes || agentesInfo; execs = r.execucoes || execs;
+    const antes = mural.length; mural = r.mural || mural; agentes();
+    if (mural.length !== antes) { if (!$('t-mural').hidden) renderMural(); else { let v = 0; try { v = +localStorage.getItem('bw_mural_visto') || 0; } catch (e) {} const n = Math.max(0, mural.length - v); $('muralBadge').textContent = n; $('muralBadge').hidden = !n; } }
+  }).withFailureHandler(() => {}).presenca(K);
+}
+setInterval(presenca, 60000);
+setInterval(() => { if (!document.hidden && !$('drawer').classList.contains('on')) carregar(true); }, 15 * 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) presenca(); });
 
 function opts(sel, vals, keep) { const s = $(sel), cur = s.value; [...s.options].slice(keep).forEach(o => o.remove()); vals.forEach(v => s.append(el('option', {value: v}, v))); s.value = cur; }
 function montaFiltros() {
