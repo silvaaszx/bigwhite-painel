@@ -40,6 +40,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 .side-foot select{width:100%;margin-top:4px}
 .side-foot .row{display:flex;gap:8px}
 .upd{font-size:12px;color:var(--dim);line-height:1.4}
+.ao{font-weight:600}.ao.ok{color:var(--br)}.ao.velho{color:#f59e0b}
 .live{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--br);margin-right:6px;vertical-align:1px;box-shadow:0 0 0 0 #34d39980;animation:pulse 2.4s infinite}
 @keyframes pulse{70%{box-shadow:0 0 0 7px #34d39900}100%{box-shadow:0 0 0 0 #34d39900}}
 main{min-width:0;padding:30px clamp(16px,3vw,40px) 80px}
@@ -310,7 +311,7 @@ td select{padding:5px 8px;font-size:13px}
   <div class="side-foot">
     <label>Você é<select id="eu"></select></label>
     <div class="row"><button class="btn sm" id="cfgNomes">Equipe</button><button class="btn sm" id="recarregar">Atualizar</button></div>
-    <div class="upd"><span class="live"></span><span id="upd"></span></div>
+    <div class="upd"><span class="live"></span><span id="upd"></span> <span id="updAo" class="ao"></span></div>
   </div>
 </aside>
 
@@ -481,9 +482,12 @@ const eu = () => $('eu').value;
 const brl = n => Number(n || 0).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL', maximumFractionDigits: Number(n) % 1 ? 2 : 0});
 const dia = t => { const s = String(t || ''); return s.length >= 10 ? s.slice(8, 10) + '/' + s.slice(5, 7) : ''; };
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2400); }
+let animarNumeros = true;   // só a 1ª carga anima; atualizações silenciosas trocam o valor direto
 function countUp(node, v, ms) {
-  v = Number(v || 0); if (reduz) { node.textContent = fmt(v); return; }
+  v = Number(v || 0);
+  if (reduz || document.hidden || !animarNumeros) { node.textContent = fmt(v); return; }
   const t0 = performance.now(), d = ms || 1000;
+  setTimeout(() => { node.textContent = fmt(v); }, d + 300);   // rAF para em aba de fundo; isto garante o valor final
   const f = t => { const p = Math.min(1, (t - t0) / d); node.textContent = fmt(Math.round(v * (1 - Math.pow(1 - p, 4)))); if (p < 1) requestAnimationFrame(f); };
   requestAnimationFrame(f);
 }
@@ -504,7 +508,9 @@ function abrirAba(t) {
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => abrirAba(b.dataset.t));
 
 // ---------- carregar ----------
+let ultimoOk = 0, carregando = false;
 async function carregar(silencioso) {
+  if (carregando) return; carregando = true;
   if (!silencioso) { $('load').hidden = false; $('load').style.opacity = 1; }
   try {
     R = await api('painel_resumo');
@@ -518,7 +524,9 @@ async function carregar(silencioso) {
     if (primeira) { let t = null; try { t = localStorage.getItem('bw_tab'); } catch (e) {} if (t && t !== 'geral') abrirAba(t); primeira = false; }
     else if (!$('t-equipe').hidden) equipe(); else if (!$('t-mural').hidden) renderMural(); else if (!$('t-funil').hidden && !kbArr) funil();
     $('load').style.opacity = 0; setTimeout(() => $('load').hidden = true, 400);
+    ultimoOk = Date.now(); animarNumeros = false; carregando = false;
   } catch (e) {
+    carregando = false;
     // falha (ex.: banco ocupado durante a mineração): mantém os dados que já estão na tela e tenta de novo em 20s
     if (R && R.geradoEm) { $('upd').textContent = 'Atualizado ' + R.geradoEm + '. Banco ocupado, tentando de novo…'; setTimeout(() => carregar(true), 20000); }
     else { $('loadTxt').textContent = 'Carregando de novo em 10s (' + e.message + ')'; $('load').hidden = false; setTimeout(() => carregar(silencioso), 10000); }
@@ -541,7 +549,7 @@ function visaoGeral() {
   const meus = (R.equipe || []).filter(e => e.pessoa === eu()).map(e => Object.entries(e.status).filter(([s]) => !['fechado', 'descartado'].includes(s)).reduce((a, [, n]) => a + n, 0))[0] || 0;
   const fr = $('frase'); fr.innerHTML = '';
   fr.append(numEl(R.total), ' leads na base, ', numEl(R.hoje), ' chegaram hoje. ', el('b', {className: 'num hot'}, fmt(R.quentes_livres)), ' estão quentes e sem dono',
-    meus ? ['; ', numEl(meus), ' estão com você.'] : '.');
+    ...(meus ? ['; ', numEl(meus), ' estão com você.'] : ['.']));
 
   const ret = $('retornos'), lr = R.retornos_hoje || [];
   ret.hidden = !lr.length; const lista = $('retLista'); lista.innerHTML = '';
@@ -1014,7 +1022,9 @@ function agentes() {
   });
 }
 setInterval(agentes, 1000);
-setInterval(() => { if (!document.hidden) carregar(true); }, 5 * 60000);   // atualiza sozinho a cada 5 min
+// atualização contínua: dados completos a cada 2 min com a aba visível, e na hora ao voltar para a aba
+setInterval(() => { if (!document.hidden && Date.now() - ultimoOk > 2 * 60000) carregar(true); }, 15000);
+setInterval(() => { if (ultimoOk) { const m = Math.round((Date.now() - ultimoOk) / 60000); $('updAo').textContent = m < 1 ? 'ao vivo' : 'há ' + m + ' min'; $('updAo').className = 'ao ' + (m >= 5 ? 'velho' : 'ok'); } }, 5000);
 // presença ao vivo: a cada 30 s busca só agentes/mural/execuções
 async function presenca() {
   if (document.hidden) return;
@@ -1025,7 +1035,7 @@ async function presenca() {
   } catch (e) {}
 }
 setInterval(presenca, 30000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) presenca(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { presenca(); if (Date.now() - ultimoOk > 60000) carregar(true); } });
 carregar();
 
 </script>
