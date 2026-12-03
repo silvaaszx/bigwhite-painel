@@ -463,8 +463,8 @@ async function api(acao, extra) {
   const r = await fetch(window.KAITO.api, {method: 'POST', credentials: 'omit',
     headers: {'Content-Type': 'application/json', apikey: window.KAITO.anon, Authorization: 'Bearer ' + window.KAITO.anon},
     body: JSON.stringify({p: Object.assign({token: K, acao}, extra || {})})});
-  const j = await r.json();
-  if (!j || j.ok === false) throw new Error(j && j.erro === 'token' ? 'Chave inválida. Use o link completo (#k=...).' : (j && (j.erro || j.message)) || 'erro');
+  let j = null; try { j = await r.json(); } catch (e) {}
+  if (!j || j.ok !== true) throw new Error(j && j.erro === 'token' ? 'Chave inválida. Use o link completo (#k=...).' : (j && (j.erro || j.message)) || 'erro');
   return j;
 }
 
@@ -518,7 +518,11 @@ async function carregar(silencioso) {
     if (primeira) { let t = null; try { t = localStorage.getItem('bw_tab'); } catch (e) {} if (t && t !== 'geral') abrirAba(t); primeira = false; }
     else if (!$('t-equipe').hidden) equipe(); else if (!$('t-mural').hidden) renderMural(); else if (!$('t-funil').hidden && !kbArr) funil();
     $('load').style.opacity = 0; setTimeout(() => $('load').hidden = true, 400);
-  } catch (e) { $('loadTxt').textContent = 'Não consegui carregar: ' + e.message; $('load').hidden = false; }
+  } catch (e) {
+    // falha (ex.: banco ocupado durante a mineração): mantém os dados que já estão na tela e tenta de novo em 20s
+    if (R && R.geradoEm) { $('upd').textContent = 'Atualizado ' + R.geradoEm + '. Banco ocupado, tentando de novo…'; setTimeout(() => carregar(true), 20000); }
+    else { $('loadTxt').textContent = 'Carregando de novo em 10s (' + e.message + ')'; $('load').hidden = false; setTimeout(() => carregar(silencioso), 10000); }
+  }
 }
 
 function opts(sel, vals, keep) { const s = $(sel), cur = s.value; [...s.options].slice(keep).forEach(o => o.remove()); vals.forEach(v => s.append(el('option', {value: v}, v))); s.value = cur; }
