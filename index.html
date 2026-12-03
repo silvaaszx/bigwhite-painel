@@ -353,6 +353,7 @@ td select{padding:5px 8px;font-size:13px}
       <label class="chipt"><input type="checkbox" id="fWa">Com WhatsApp</label>
       <label class="chipt"><input type="checkbox" id="fEm">Com e-mail</label>
       <label class="chipt"><input type="checkbox" id="fLivre">Só livres</label>
+      <label class="chipt"><input type="checkbox" id="fBr">Brasileiros</label>
       <button class="btn" id="btnMais" aria-expanded="false">Mais filtros</button>
       <button class="btn pri" id="pegar" style="margin-left:auto">Pegar 25 melhores</button>
     </div>
@@ -548,7 +549,7 @@ function visaoGeral() {
   $('saud').textContent = (h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite') + ', ' + eu();
   const meus = (R.equipe || []).filter(e => e.pessoa === eu()).map(e => Object.entries(e.status).filter(([s]) => !['fechado', 'descartado'].includes(s)).reduce((a, [, n]) => a + n, 0))[0] || 0;
   const fr = $('frase'); fr.innerHTML = '';
-  fr.append(numEl(R.total), ' leads na base, ', numEl(R.hoje), ' chegaram hoje. ', el('b', {className: 'num hot'}, fmt(R.quentes_livres)), ' estão quentes e sem dono',
+  fr.append(numEl(R.total), ' leads na base, ', numEl(R.hoje), R.hoje == 1 ? ' chegou hoje. ' : ' chegaram hoje. ', el('b', {className: 'num hot'}, fmt(R.quentes_livres)), ' estão quentes e sem dono',
     ...(meus ? ['; ', numEl(meus), ' estão com você.'] : ['.']));
 
   const ret = $('retornos'), lr = R.retornos_hoje || [];
@@ -582,7 +583,7 @@ function visaoGeral() {
   }
   const k = $('kpis'); k.innerHTML = '';
   [['Sem site', sg.sem_site], ['Não anunciam', sg.nao_anunciam], ['Já anunciam', sg.ja_anunciam], ['Sem chat ou IA', sg.sem_chat],
-   ['Com WhatsApp', sg.com_whatsapp], ['Com e-mail', sg.com_email], ['Via Atom', (R.por_fonte || {}).atom]]
+   ['Com WhatsApp', sg.com_whatsapp], ['Com e-mail', sg.com_email], ['Brasileiros fora', (R.brasileiros || {}).total], ['Via Atom', (R.por_fonte || {}).atom]]
     .forEach(([t, v]) => k.append(el('div', {}, numEl(v, 'span'), el('small', {}, t))));
   graficos(); timeline(); agentes();
 }
@@ -642,7 +643,7 @@ function timeline() {
 // ---------- leads (filtro e paginação no banco) ----------
 function filtros() {
   return {q: $('q').value.trim(), regiao: $('fReg').value, pais: $('fPais').value, nicho: $('fNicho').value, oportunidade: $('fOp').value, fonte: $('fFonte').value,
-    status: $('fSt').value, responsavel: $('fResp').value, score_min: +$('fSc').value || 0, whatsapp: $('fWa').checked, email: $('fEm').checked, livres: $('fLivre').checked};
+    status: $('fSt').value, responsavel: $('fResp').value, score_min: +$('fSc').value || 0, whatsapp: $('fWa').checked, email: $('fEm').checked, livres: $('fLivre').checked, ...($('fBr').checked ? {brasileiro: true} : {})};
 }
 async function filtrar(manterPag) {
   if (!manterPag) pag = 0;
@@ -658,13 +659,13 @@ function ativos() {
   const lista = [['fReg', 'Região', v => RN[v]], ['fPais', 'País'], ['fNicho', 'Nicho'], ['fOp', 'Oportunidade'], ['fSt', 'Status'], ['fResp', 'Responsável', v => v === '-' ? 'sem responsável' : v], ['fFonte', 'Fonte']];
   lista.forEach(([id, rot, f]) => { const v = $(id).value; if (v) box.append(tag(rot + ': ' + (f ? f(v) : v), () => { $(id).value = ''; if (id === 'fReg') segReg(''); filtrar(); })); });
   if (+$('fSc').value) box.append(tag('Score ≥ ' + $('fSc').value, () => { $('fSc').value = 0; $('fScV').textContent = 0; filtrar(); }));
-  [['fWa', 'Com WhatsApp'], ['fEm', 'Com e-mail'], ['fLivre', 'Só livres']].forEach(([id, t]) => { if ($(id).checked) box.append(tag(t, () => { $(id).checked = false; filtrar(); })); });
+  [['fWa', 'Com WhatsApp'], ['fEm', 'Com e-mail'], ['fLivre', 'Só livres'], ['fBr', 'Brasileiros']].forEach(([id, t]) => { if ($(id).checked) box.append(tag(t, () => { $(id).checked = false; filtrar(); })); });
   if ($('q').value) box.append(tag('Busca: ' + $('q').value, () => { $('q').value = ''; filtrar(); }));
   if (box.children.length > 1) box.append(el('button', {className: 'btn sm', onclick: limpar}, 'Limpar filtros'));
   box.append(el('span', {className: 'cont'}, fmt(total) + (total === 1 ? ' lead' : ' leads')));
 }
 function tag(t, rm) { return el('span', {className: 'tag'}, t, el('button', {onclick: rm, 'aria-label': 'Remover filtro ' + t}, '×')); }
-function limpar() { ['fPais', 'fNicho', 'fOp', 'fSt', 'fResp', 'fFonte', 'q'].forEach(i => $(i).value = ''); segReg(''); $('fSc').value = 0; $('fScV').textContent = 0; ['fWa', 'fEm', 'fLivre'].forEach(i => $(i).checked = false); filtrar(); }
+function limpar() { ['fPais', 'fNicho', 'fOp', 'fSt', 'fResp', 'fFonte', 'q'].forEach(i => $(i).value = ''); segReg(''); $('fSc').value = 0; $('fScV').textContent = 0; ['fWa', 'fEm', 'fLivre', 'fBr'].forEach(i => $(i).checked = false); filtrar(); }
 function segReg(v) { $('fReg').value = v; document.querySelectorAll('#segReg button').forEach(b => b.classList.toggle('on', b.dataset.r === v)); }
 function flag(lbl, v) { return el('span', {className: v === 'sim' ? 'v' : v === 'não' ? 'x' : ''}, (v === 'sim' ? '✓ ' : v === 'não' ? '✕ ' : '– ') + lbl); }
 function contatos(x) {
@@ -810,7 +811,7 @@ document.querySelectorAll('#segReg button').forEach(b => b.onclick = () => { seg
 $('btnMais').onclick = () => { const m = $('mais'); m.hidden = !m.hidden; $('btnMais').setAttribute('aria-expanded', String(!m.hidden)); };
 $('fSc').oninput = () => { $('fScV').textContent = $('fSc').value; };
 let tq; $('q').addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(() => filtrar(), 300); });
-['fPais', 'fNicho', 'fOp', 'fFonte', 'fSt', 'fResp', 'fSc', 'fWa', 'fEm', 'fLivre'].forEach(i => $(i).addEventListener('change', () => filtrar()));
+['fPais', 'fNicho', 'fOp', 'fFonte', 'fSt', 'fResp', 'fSc', 'fWa', 'fEm', 'fLivre', 'fBr'].forEach(i => $(i).addEventListener('change', () => filtrar()));
 document.querySelectorAll('th[data-s]').forEach(th => th.onclick = () => { const k = th.dataset.s; ord = {k, d: ord.k === k ? (ord.d === 'desc' ? 'asc' : 'desc') : (k === 'score' || k === 'minerado_em' ? 'desc' : 'asc')}; filtrar(); });
 
 // ---------- funil (kanban) ----------
